@@ -1,0 +1,134 @@
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const Ast = @import("Ast.zig");
+const Token = @import("Token.zig");
+const Ierror = @This();
+
+ast: *Ast,
+gpa: Allocator,
+
+pub const Object = struct {
+    tag: Tag,
+    token: Ast.TokenIndex,
+
+    pub const Tag = enum(u32) {
+        expected_let_keyword,
+        expected_return_keyword,
+        expected_identifier,
+        expected_assign,
+        expected_prefix,
+        expected_infix,
+        expected_semicolon,
+        expected_lparen,
+        expected_rparen,
+        expected_lbrace,
+        expected_rbrace,
+        expected_expression,
+        unknown,
+        not_prefix_operator,
+        //infix_operator,
+        not_integer,
+        not_boolean,
+        type_mismatch,
+        invalid_expression,
+        ident_not_found,
+        ident_exists,
+    };
+};
+
+const Info = struct {
+    position: Ast.Position,
+    found: []const u8,
+    code: []const u8,
+};
+
+pub fn errorInfo(ie: *Ierror, object: *Object) Info {
+    const position = ie.ast.position(object.token);
+   
+    
+
+    var code = ie.ast.source[position.begin_new_line..position.end_new_line];
+    if (std.mem.eql(u8, code, "")) { // when ther is no new lines in source
+        code = ie.ast.source;
+    }
+
+    const tag = ie.ast.tokenTag(object.token);
+    const token_lexeme = Token.lexeme(tag);
+    const found = if (token_lexeme) |lexeme| lexeme else code;
+
+    return .{
+        .position = position,
+        .found = found,
+        .code = code,
+    };
+}
+
+// caller owns string
+pub fn evaluatorErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
+    const info = ie.errorInfo(error_obj);
+
+    const start = switch (error_obj.tag) {
+        .type_mismatch => "type mismatch", 
+        .invalid_expression => "invalid expression",
+        .ident_not_found => "identifier not found",
+        .ident_exists => "identifier has already been declared",
+        else => "fuck",
+    };
+
+    switch (error_obj.tag) {
+        .ident_exists,
+        .ident_not_found, => {
+            return ie.gpa.print(
+                "{s} '{s}' line: {d} column: {d}\n  {s}", 
+                .{start, info.found, info.position.line, info.position.column, info.code},
+            );
+        },
+
+        else => {
+            return ie.gpa.print(
+                "{s} found: '{s}' line: {d} column: {d}\n  {s}", 
+                .{start, info.found, info.position.line, info.position.column, info.code},
+            );
+        }
+    }
+    
+}
+
+pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
+    const info = ie.errorInfo(error_obj);
+
+    const expected = switch (error_obj.tag) {
+        .expected_rbrace => "right brace",
+        .expected_lbrace => "left brace",
+        .expected_expression => "expression",
+        .expected_rparen => "right parenthesis",
+        .expected_lparen => "left parenthesis",
+        .expected_return_keyword => "return keyword",
+        .expected_let_keyword => "let keyword",
+        .expected_semicolon => "semicolon",
+        .expected_identifier => "identifier",
+        .expected_assign => "assignment operator",
+        .expected_prefix => "prefix",
+        .expected_infix => "infix",
+
+        .unknown => {
+            return ie.gpa.print(
+                "unknown error found {s}", 
+                .{""}
+            );
+        },
+
+        else => return ie.gpa.print("not a parser error: {s}\n", .{@tagName(error_obj.tag)}),
+    };
+
+    const fmt = 
+    \\expected: '{s}' found: '{s}' line: {d} column: {d}
+    \\  {s}
+    ;
+
+    return ie.gpa.print(
+        fmt, 
+        .{expected, info.found, info.position.line, info.position.column, info.code,}
+    );
+
+}

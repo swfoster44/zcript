@@ -24,6 +24,7 @@ const RealIndex = enum(IndexSize) {
 };
 
 const Value = union(Tag){
+
     float: f64,
 
     const Tag = enum {
@@ -37,7 +38,7 @@ pub const Chunk = struct {
 };
 
 
-pub fn init(
+pub fn DataBlocks(
     comptime code_size: usize, 
     comptime constant_size: usize,
 ) type {
