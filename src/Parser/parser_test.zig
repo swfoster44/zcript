@@ -2,7 +2,7 @@ const std = @import("std");
 const testing = std.testing;
 const io = testing.io;
 const Ast = @import("Ast.zig");
-const Ierror = @import("Ierror.zig");
+const Ierror = @import("../Ierror.zig");
 
 test "let statement" {
     try testParse("let x = 5;");

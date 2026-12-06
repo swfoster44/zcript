@@ -13,5 +13,5 @@ const Data = data.DataBlocks(1024, 1024);
 
 
 test {
-    _ = @import("Ast.zig");
+    _ = @import("Compiler/data.zig");
 }

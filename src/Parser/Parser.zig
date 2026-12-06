@@ -2,7 +2,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Ast = @import("Ast.zig");
 const Token = @import("Token.zig");
-const Ierror = @import("Ierror.zig");
+const Ierror = @import("../Ierror.zig");
 const Parser = @This();
 
 

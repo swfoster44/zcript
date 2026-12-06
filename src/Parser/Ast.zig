@@ -6,7 +6,7 @@ const Lexer = @import("Lexer.zig");
 const Parser = @import("Parser.zig");
 const Render = @import("Ast/Render.zig");
 const Ast = @This();
-const Ierror = @import("Ierror.zig");
+const Ierror = @import("../Ierror.zig");
 
 source: []const u8,
 nodes: NodeList.Slice,
