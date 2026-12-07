@@ -1,48 +1,82 @@
 const std = @import("std");
+const Io = std.Io;
 const Allocator = std.mem.Allocator;
-const bytecode = @import("Compiler/bytecode.zig");
 const Ast = @import("Parser/Ast.zig");
 const Ierror = @import("Ierror.zig");
+const Vm = @import("Vm.zig");
+const Disassembler = @import("Compiler/Disassembler.zig");
 
 gpa: Allocator,
-ast: *Ast,
+ast: Ast,
 ierror: ?Ierror.Object,
-data: Data,
-chunks: Chunks,
+code: Vm.Code,
+constants: Vm.Constants,
+chunks: Vm.Chunks,
+chunk: Vm.Chunk,
 
 const Compiler = @This();
-pub const Data = bytecode.DataBlocks(1024, 1024);
-const Chunks = std.MultiArrayList(bytecode.Chunk);
 
 const Error = error{
     Compiler,
-} || std.fmt.ParseIntError || std.fmt.ParseFloatError || Allocator.Error;
+} || std.fmt.ParseIntError || std.fmt.ParseFloatError || Allocator.Error || Vm.Range.Error;
 
-pub fn deinit(comp: *Compiler) void {
-    comp.chunks.deinit(comp.gpa);
-    comp.data.deinit(comp.gpa);
-}
-
-pub fn compile(gpa: Allocator, ast: *Ast, chunks_size: usize) !Compiler {
-    const chunks = try Chunks.initCapacity(gpa, chunks_size);
+pub fn compile(gpa: Allocator, source: []const u8) !Compiler {
+    const ast = try Ast.parse(gpa, source);
 
     var compiler = Compiler{
         .gpa = gpa,
-        .data = try Data.init(gpa),
-        .chunks = chunks,
         .ast = ast,
         .ierror = null,
+        .code = .empty,
+        .constants = .empty,
+        .chunks = .empty,
     };
 
-    try compiler.eval();
-
-    if (compiler.ierror) {}
-
+    compiler.newChunk();
+    try compiler.evalNodes(@fromBackingInt(0));
     return compiler;
 }
 
-pub fn eval(comp: *Compiler) Error!void {
-    try comp.evalNodes(@fromBackingInt(0));
+fn newChunk(comp: *Compiler) void {
+
+    const code_range = Vm.Range{
+        .start = @fromBackingInt(comp.code.items.len),
+        .cntr = @fromBackingInt(0),
+    };
+
+    const constant_range = Vm.Range{
+        .start = @fromBackingInt(comp.constants.len),
+        .cntr = @fromBackingInt(0),
+    };
+
+    comp.chunk = Vm.Chunk{
+        .code_range = code_range, 
+        .constants_range = constant_range,
+    };
+}
+
+fn appendOpCode(comp: *Compiler, opc: Vm.OpCode) Error!void {
+    const int: u8 = @backingInt(opc);
+    try comp.code.append(comp.gpa, int);
+    try comp.chunk.code_range.increase();
+}
+
+fn appendCode(comp: *Compiler, item: Vm.BitSize) Error!void {
+    try comp.code.append(comp.gpa, item);
+    try comp.chunk.code_range.increase();
+}
+
+fn appendConstant(comp: *Compiler, value: Vm.Value) Error!Vm.Range.ByteIndex {
+    try comp.constants.append(comp.gpa, value);
+    const index = comp.chunk.constants_range.cntr;
+    try comp.chunk.constants_range.increase();
+    return index;
+}
+
+fn appendOpCodeValue(comp: *Compiler, opc: Vm.OpCode, value: Vm.Value) Error!void {
+    try comp.appendOpCode(opc);
+    const index = try comp.appendConstant(value);
+    try comp.appendCode(@backingInt(index));
 }
 
 fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
@@ -56,30 +90,28 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
         .root => try comp.evalProgram(node),
 
         .int_expr =>  {
-            const int =  std.fmt.parseInt(bytecode.Int, text, 10) catch {
+            const int =  std.fmt.parseInt(Vm.Int, text, 10) catch {
                 comp.errorObject(node, .not_integer);
                 return;
             };
-
-            try comp.data.appendConstant(.{ .int = int });
+            try comp.appendOpCodeValue(.INTEGER, .{ .int = int });
         },
 
-//        .let_statement => {
-//            const node_data = comp.ast.nodeData(node);
-//
-//            const ident = comp.ast.nodeTokenLiteral(node_data.node_node.@"0");
-//            comp.data.appendOpCode(.IDENT);
-//            
-//            comp.data.appendOpCode(.BEGIN_EXPR);
-//
-//            const expr = node_data.node_node.@"1";
-//            try comp.evalNodes(expr);
-//            comp.data.appendOpCode(.END_EXPR);
-//        },
-//
+        .let_statement => {
+            try comp.appendOpCode(.ASSIGN);
+
+            const node_data = comp.ast.nodeData(node);
+
+            const ident = comp.ast.nodeTokenLiteral(node_data.node_node.@"0");
+            try comp.appendOpCodeValue(.IDENT, .{ .string = ident });
+
+            const expr = node_data.node_node.@"1";
+            try comp.evalNodes(expr);
+        },
+
         .ident_expr => {
             const ident = comp.ast.nodeTokenLiteral(node);
-            comp.data.setIdent(ident);
+            try comp.appendOpCodeValue(.IDENT, .{ .string = ident });
         },
     }
 }
@@ -102,6 +134,16 @@ fn evalProgram(comp: *Compiler, node: Ast.Node.Index) Error!void {
         comp.chunks.appendAssumeCapacity(chunk);
     }
 
+}
+
+pub fn disassemble(comp: *Compiler, writer: Io.Writer) void {
+    const dis = Disassembler{
+        .writer = writer,
+        .code = &comp.code,
+        .constants = &comp.constants,
+    };
+
+    dis.disassembleChunk(&comp.chunk, "Test");
 }
 
 test {

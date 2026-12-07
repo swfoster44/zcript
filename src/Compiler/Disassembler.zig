@@ -1,10 +1,10 @@
 const std = @import("std");
 const Io = std.Io;
-const data = @import("bytecode.zig");
-const Chunk = data.Chunk;
-const OpCode = data.OpCode;
+const Vm = @import("../Vm.zig");
 
 writer: *Io.Writer,
+code: *Vm.Code,
+constants: *Vm.Constants,
 
 const Disassembler = @This();
 const Offset = usize;
@@ -19,7 +19,7 @@ fn print(dis: Disassembler, comptime fmt: []const u8, args: anytype) void {
     };
 }
 
-pub fn disassembleChunk(dis: *Disassembler, chunk: *Chunk, name: []const u8) void {
+pub fn disassembleChunk(dis: *Disassembler, chunk: *Vm.Chunk, name: []const u8) void {
     dis.print("== {s} ==\n", .{name});
 
     var offset: Offset = 0;
@@ -28,10 +28,10 @@ pub fn disassembleChunk(dis: *Disassembler, chunk: *Chunk, name: []const u8) voi
     }
 }
 
-fn disassembleInstruction(dis: *Disassembler, chunk: *Chunk, offset: Offset) Offset {
+fn disassembleInstruction(dis: *Disassembler, chunk: *Vm.Chunk, offset: Offset) Offset {
     dis.print("{d:0>4}", .{offset});
 
-    const instruction: OpCode = @enumFromInt(chunk.code.items[offset]);
+    const instruction: Vm.OpCode = @enumFromInt(chunk.code.items[offset]);
 
     return switch (instruction) {
         .OP_RETURN => dis.simpleInstruction(@tagName(instruction), offset),
