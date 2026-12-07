@@ -6,13 +6,20 @@ const BitSize = u8;
 const IndexSize = usize;
 const MAX_LENGTH = 256;
 
+pub const Float = f64;
+pub const Int = i64;
+pub const String = []const u8;
+
 const Error = error{
     Range,
 } || Allocator.Error;
 
 pub const OpCode = enum(BitSize) {
-    OP_RETURN,
-    OP_CONSTANT,
+    RETURN,
+    CONSTANT, //arg
+    IDENT,
+    BEGIN_EXPR,
+    END_EXPR,
 };
 
 const ByteIndex = enum(BitSize) {
@@ -25,10 +32,14 @@ const RealIndex = enum(IndexSize) {
 
 const Value = union(Tag){
 
-    float: f64,
+    float: Float,
+    int: Int,
+    string: String, 
 
     const Tag = enum {
         float,
+        int,
+        string,
     };
 };
 
@@ -52,7 +63,7 @@ pub fn DataBlocks(
         const ConstantBlock = MemBlock(Value, constant_size);
 
         pub fn init(gpa: Allocator) !Data {
-           
+
             return .{
                 .code = try CodeBlock.init(gpa),
                 .constants = try ConstantBlock.init(gpa),
@@ -71,18 +82,18 @@ pub fn DataBlocks(
             };
         }
 
-        pub fn appendOpCode(data: *Data, opc: OpCode) !void {
+        pub fn appendOpCode(data: *Data, opc: OpCode) Error!void {
             const int: u8 = @backingInt(opc);
             _ = data.appendCode(int);
         }
 
-        pub fn appendCode(data: *Data, code: BitSize) !void {
+        pub fn appendCode(data: *Data, code: BitSize) Error!void {
             _ = try data.code.append(code);
         }
 
-        pub fn appendConstantFloat(data: *Data, float: f64) !void {
-            const val = Value{.float = float};
-            const constant_index = try data.constants.append(val);
+        pub fn appendConstant(data: *Data, value: Value) Error!void {
+            try data.appendOpCode(.CONSTANT);
+            const constant_index = try data.constants.append(value);
             _ = try data.appendCode(@fromBackingInt(constant_index));
         }
     };
@@ -91,32 +102,26 @@ pub fn DataBlocks(
 
 const Range = struct {
     
-    real_start: RealIndex,
-    start: ByteIndex,
-    end: ByteIndex,
-
-
-    pub fn len(range: Range) BitSize {
-        return @backingInt(range.end) - @backingInt(range.start);
-    }
+    start: RealIndex,
+    cntr: ByteIndex,
 
     pub fn increase(range: *Range) Error!void {
-        if (range.len() > MAX_LENGTH) return Error.Range;
+        if (@backingInt(range.cntr) > MAX_LENGTH) return Error.Range;
 
-        const new_end: u8 = @intFromEnum(range.end) + 1;
-        range.end = @enumFromInt(new_end);
+        const new_end: u8 = @intFromEnum(range.cntr) + 1;
+        range.cntr = @enumFromInt(new_end);
 
     }
 
     pub fn realIndex(range: Range, index: ByteIndex) RealIndex {
         const index_int: BitSize = @intFromEnum(index);
         const index_int_cast: IndexSize = @intCast(index_int);
-        const ri: IndexSize = @intFromEnum(range.real_start) + index_int_cast;
+        const ri: IndexSize = @intFromEnum(range.start) + index_int_cast;
         return @enumFromInt(ri);
     }
 
     pub fn currentByteIndex(range: Range) ByteIndex {
-        return @fromBackingInt(range.len() - 1);
+        return @fromBackingInt(@backingInt(range.cntr) - 1);
     }
     
 };
@@ -132,9 +137,9 @@ fn MemBlock(comptime T: anytype, comptime N: usize) type {
         
         pub fn init(gpa: Allocator) !Block {
             const r = Range{
+                //.start = @enumFromInt(0),
+                .cntr = @enumFromInt(0),
                 .start = @enumFromInt(0),
-                .end = @enumFromInt(0),
-                .real_start = @enumFromInt(0),
             };
 
             return .{
@@ -151,9 +156,9 @@ fn MemBlock(comptime T: anytype, comptime N: usize) type {
             const old_range = block.cur_range;
 
             block.cur_range = Range{
-                .start = @enumFromInt(0),
-                .end = @enumFromInt(0),
-                .real_start = @enumFromInt(block.mem.items.len),
+                //.start = @enumFromInt(0),
+                .cntr = @enumFromInt(0),
+                .start = @enumFromInt(block.mem.items.len),
             };
 
             return old_range;

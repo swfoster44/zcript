@@ -44,8 +44,6 @@ const Info = struct {
 
 pub fn errorInfo(ie: *Ierror, object: *Object) Info {
     const position = ie.ast.position(object.token);
-   
-    
 
     var code = ie.ast.source[position.begin_new_line..position.end_new_line];
     if (std.mem.eql(u8, code, "")) { // when ther is no new lines in source
@@ -64,7 +62,7 @@ pub fn errorInfo(ie: *Ierror, object: *Object) Info {
 }
 
 // caller owns string
-pub fn evaluatorErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
+pub fn compilerErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
     const info = ie.errorInfo(error_obj);
 
     const start = switch (error_obj.tag) {

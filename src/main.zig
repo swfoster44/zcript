@@ -13,7 +13,7 @@ pub fn main(init: std.process.Init) !void {
     }
 
     const io = init.io;
-
+    const gpa = init.gpa;
     
     if (args.len == 2) {
         const file_path = args[1];
@@ -32,12 +32,13 @@ pub fn main(init: std.process.Init) !void {
         var file_reader = file.reader(io, &read_buffer);
         const source = try file_reader.interface.allocRemaining(arena, .unlimited);
   
-        const gpa = init.gpa;
 
         var ast = try zcript.Ast.parse(gpa, source);
         defer ast.deinit(gpa);
-    }
-
+    } else {
+        var repl = zcript.Repl{.gpa = gpa, .io = io};
+        try repl.run();
+    } 
     
     
     //In order to do I/O operations need an `Io` instance.

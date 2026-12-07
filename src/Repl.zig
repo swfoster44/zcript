@@ -2,8 +2,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-const Ast = @import("Ast.zig");
-const Ierror = @import("Ierror.zig");
+const Ast = @import("Parser/Ast.zig");
 
 const Repl = @This();
 
@@ -45,40 +44,33 @@ pub fn run(self: Repl) !void {
         }
 
 
-        const result = ev.eval() catch |err| {
-            try out.print("eval error: {s}\n", .{@errorName(err)});
-            try out.flush();
-            continue;
-        };
-        try printObject(out, &ev, &ast, result, self.gpa);
-        try out.flush();
     }
 
     try out.writeAll("\n");
     try out.flush();
 }
 
-fn printObject(
-    out: *Io.Writer,
-    ev: *Evaluator,
-    ast: *Ast,
-    object: Evaluator.Object,
-    gpa: Allocator,
-) !void {
-    switch (object.val) {
-        .int => |n| try out.print("{d}\n", .{n}),
-        .boolean => |b| try out.print("{s}\n", .{if (b) "true" else "false"}),
-        .nill => try out.print("null\n", .{}),
-        .ident => |name| try out.print("{s}\n", .{name}),
-        .@"return" => |index| {
-            try printObject(out, ev, ast, ev.objects.items[@intFromEnum(index)], gpa);
-        },
-        .@"error" => |error_object| {
-            var mutable_error = error_object;
-            var ie = Ierror{ .ast = ast, .gpa = gpa };
-            const message = try ie.evaluatorErrorString(&mutable_error);
-            defer gpa.free(message);
-            try out.print("{s}\n", .{message});
-        },
-    }
-}
+//fn printObject(
+//    out: *Io.Writer,
+//    ev: *Evaluator,
+//    ast: *Ast,
+//    object: Evaluator.Object,
+//    gpa: Allocator,
+//) !void {
+//    switch (object.val) {
+//        .int => |n| try out.print("{d}\n", .{n}),
+//        .boolean => |b| try out.print("{s}\n", .{if (b) "true" else "false"}),
+//        .nill => try out.print("null\n", .{}),
+//        .ident => |name| try out.print("{s}\n", .{name}),
+//        .@"return" => |index| {
+//            try printObject(out, ev, ast, ev.objects.items[@intFromEnum(index)], gpa);
+//        },
+//        .@"error" => |error_object| {
+//            var mutable_error = error_object;
+//            var ie = Ierror{ .ast = ast, .gpa = gpa };
+//            const message = try ie.evaluatorErrorString(&mutable_error);
+//            defer gpa.free(message);
+//            try out.print("{s}\n", .{message});
+//        },
+//    }
+//}
