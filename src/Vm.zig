@@ -1,12 +1,11 @@
 const std = @import("std");
-const Compiler = @import("Compiler.zig");
 
 ip: usize,
 
 const Vm = @This();
 
 pub const BitSize = u8;
-const IndexSize = usize;
+pub const IndexSize = usize;
 const MAX_LENGTH = 256;
 
 pub const Float = f64;
@@ -19,7 +18,7 @@ pub const Value = union(Tag){
     int: Int,
     string: String, 
 
-    const Tag = enum {
+    const Tag = enum(u8) {
         float,
         int,
         string,
@@ -27,12 +26,17 @@ pub const Value = union(Tag){
 };
 
 pub const Code = std.ArrayList(BitSize);
-pub const Constants = std.MultiArrayList(Value);
-pub const Chunks = std.MultiArrayList(Chunk);
+pub const Constants = std.ArrayList(Value);
+pub const Chunks = std.ArrayList(Chunk);
 
 pub const Chunk = struct {
     code_range: Range,
     constants_range: Range,
+};
+
+pub const ChunkSlice = struct {
+    code: []u8,
+    constants: []Vm.Value,
 };
 
 pub const Range = struct {
@@ -79,7 +83,6 @@ pub const OpCode = enum(BitSize) {
     CONSTANT, //arg
     IDENT,
     ASSIGN,
-    INTEGER,
 };
 
 const Result = enum(u2) {

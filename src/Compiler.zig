@@ -30,11 +30,31 @@ pub fn compile(gpa: Allocator, source: []const u8) !Compiler {
         .code = .empty,
         .constants = .empty,
         .chunks = .empty,
+        .chunk = undefined, 
     };
 
     compiler.newChunk();
     try compiler.evalNodes(@fromBackingInt(0));
     return compiler;
+}
+
+pub fn deinit(comp: *Compiler) void {
+    comp.chunks.deinit(comp.gpa);
+    comp.constants.deinit(comp.gpa);
+    comp.code.deinit(comp.gpa);
+    comp.ast.deinit(comp.gpa);
+}
+
+pub fn chunkSlice(comp: *Compiler, chunk: *Vm.Chunk) Vm.ChunkSlice {
+    const code_start = @backingInt(chunk.code_range.start);
+    const code_cntr = @backingInt(chunk.code_range.cntr);
+    const code = comp.code.items[code_start..code_start + code_cntr];
+
+    const constant_start = @backingInt(chunk.constants_range.start); 
+    const constant_cntr = @backingInt(chunk.constants_range.cntr);
+    const constants = comp.constants.items[constant_start..constant_start + constant_cntr];
+
+    return Vm.ChunkSlice{.code = code, .constants = constants};
 }
 
 fn newChunk(comp: *Compiler) void {
@@ -45,7 +65,7 @@ fn newChunk(comp: *Compiler) void {
     };
 
     const constant_range = Vm.Range{
-        .start = @fromBackingInt(comp.constants.len),
+        .start = @fromBackingInt(comp.constants.items.len),
         .cntr = @fromBackingInt(0),
     };
 
@@ -79,6 +99,11 @@ fn appendOpCodeValue(comp: *Compiler, opc: Vm.OpCode, value: Vm.Value) Error!voi
     try comp.appendCode(@backingInt(index));
 }
 
+fn appendValue(comp: *Compiler, value: Vm.Value) Error!void {
+    const index = try comp.appendConstant(value);
+    try comp.appendCode(@backingInt(index));
+}
+
 fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
     if (comp.ierror != null) return;
 
@@ -94,7 +119,8 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
                 comp.errorObject(node, .not_integer);
                 return;
             };
-            try comp.appendOpCodeValue(.INTEGER, .{ .int = int });
+
+            try comp.appendOpCodeValue(.CONSTANT, .{ .int = int });
         },
 
         .let_statement => {
@@ -113,6 +139,15 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             const ident = comp.ast.nodeTokenLiteral(node);
             try comp.appendOpCodeValue(.IDENT, .{ .string = ident });
         },
+
+        .bool_expr => {
+            if (std.mem.eql(u8, "true", text)) {
+            } else if (std.mem.eql(u8, "false", text)) {
+            } else {
+            }
+        },
+
+        else => {},
     }
 }
 
@@ -122,6 +157,7 @@ fn errorObject(comp: *Compiler, node: Ast.Node.Index, err: Ierror.Object.Tag) vo
 }
 
 fn evalProgram(comp: *Compiler, node: Ast.Node.Index) Error!void {
+    
 
     const data = comp.ast.nodeData(node);
     const list = comp.ast.extraDataSlice(data.extra_range, Ast.Node.Index);
@@ -130,22 +166,26 @@ fn evalProgram(comp: *Compiler, node: Ast.Node.Index) Error!void {
         try comp.evalNodes(index);
        
         if (comp.ierror != null) return;
-        const chunk = comp.data.chunk();
-        comp.chunks.appendAssumeCapacity(chunk);
+        
+        try comp.appendOpCode(.RETURN);
+        try comp.chunks.append(comp.gpa,comp.chunk);
+        comp.newChunk();     
     }
 
 }
 
-pub fn disassemble(comp: *Compiler, writer: Io.Writer) void {
-    const dis = Disassembler{
+pub fn disassemble(comp: *Compiler, writer: *Io.Writer) void {
+    var dis = Disassembler{
         .writer = writer,
-        .code = &comp.code,
-        .constants = &comp.constants,
+        .compiler = comp,
+        .offset = 0,
+        .cur_chunk_slice = undefined,
     };
 
-    dis.disassembleChunk(&comp.chunk, "Test");
+    dis.disassemble("Test");
 }
 
 test {
-    _ = @import("Compiler/bytecode.zig");
+    _ = @import("Compiler/compiler_test.zig");
+    _ = @import("Compiler/Disassembler.zig");
 }
