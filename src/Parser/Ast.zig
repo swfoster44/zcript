@@ -80,6 +80,7 @@ pub fn extraDataSlice(ast: Ast, range: Node.SubRange, comptime T: type) []const 
     return @ptrCast(ast.extra_data[@intFromEnum(range.start)..@intFromEnum(range.end)]);
 }
 
+
 pub fn extraData(ast: Ast, index: ExtraIndex, comptime T: type) T {
     //const fields = std.meta.fields(T);
     const info = @typeInfo(T).@"struct";

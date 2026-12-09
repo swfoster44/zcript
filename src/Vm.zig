@@ -83,6 +83,11 @@ pub const OpCode = enum(BitSize) {
     CONSTANT, //arg
     IDENT,
     ASSIGN,
+    TRUE,
+    FALSE,
+    NUMBER_VAL,
+    NOT,
+    NEGATE,
 };
 
 const Result = enum(u2) {

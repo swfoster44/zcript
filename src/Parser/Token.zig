@@ -45,6 +45,7 @@ pub const Tag = enum(u32) {
     keyword_if,
     keyword_else,
     keyword_return,
+    keyword_nill,
 };
 
 pub fn lexeme(tag: Tag) ?[]const u8 {
@@ -83,5 +84,6 @@ pub fn lexeme(tag: Tag) ?[]const u8 {
         .keyword_if => "if",
         .keyword_else => "else",
         .keyword_return => "return",
+        .keyword_nill => "nill",
     };
 }

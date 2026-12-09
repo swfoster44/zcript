@@ -210,44 +210,28 @@ pub inline fn checkKeyWord(
 pub fn keyWords(lexer: *Lexer, start: usize) ?Token.Tag {
     const literal = lexer.source[start..lexer.read_position];
 
-    switch (literal[0]) {
-        'e' => {
-            if (1 >= literal.len) return null; // an identifier
-            return lexer.checkKeyWord(.keyword_else, start + 1, "lse");
-        },
+    if (1 >= literal.len) return null; // an identifier
 
-        'f' => {
-            if (1 >= literal.len) return null; // an identifier
+    return switch (literal[0]) {
+        'e' => lexer.checkKeyWord(.keyword_else, start + 1, "lse"),
+        'n' => lexer.checkKeyWord(.keyword_nill, start + 1, "ill") ,
+
+        'f' => blk: {
 
             switch (literal[1]) {
-                'a' => return lexer.checkKeyWord(.keyword_false, start + 2, "lse"),
-                'n' => return lexer.checkKeyWord(.keyword_function, start + 2, ""),
-                else => return null,
+                'a' => break :blk lexer.checkKeyWord(.keyword_false, start + 2, "lse"),
+                'n' => break :blk lexer.checkKeyWord(.keyword_function, start + 2, ""),
+                else => break :blk null,
             }
         },
 
-        'i' => {
-            if (1 >= literal.len) return null; // an identifier
-            return lexer.checkKeyWord(.keyword_if, start + 1, "f");
-        },
-
-        'l' => {
-            if (1 >= literal.len) return null; // an identifier
-            return lexer.checkKeyWord(.keyword_let, start + 1, "et");
-        },
-
-        't' => {
-            if (1 >= literal.len) return null; // an identifier
-            return lexer.checkKeyWord(.keyword_true, start + 1, "rue");
-        },
-
-        'r' => {
-            if (1 >= literal.len) return null; // an identifier
-            return lexer.checkKeyWord(.keyword_return, start + 1, "eturn");
-        },
+        'i' => lexer.checkKeyWord(.keyword_if, start + 1, "f"),
+        'l' => lexer.checkKeyWord(.keyword_let, start + 1, "et"),
+        't' => lexer.checkKeyWord(.keyword_true, start + 1, "rue"),
+        'r' => lexer.checkKeyWord(.keyword_return, start + 1, "eturn"),
 
         else => return null,
-    }
+    };
 }
 
 test {

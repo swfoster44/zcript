@@ -2,6 +2,7 @@ const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const Ast = @import("Parser/Ast.zig");
+const Token = @import("Parser/Token.zig");
 const Ierror = @import("Ierror.zig");
 const Vm = @import("Vm.zig");
 const Disassembler = @import("Compiler/Disassembler.zig");
@@ -141,10 +142,27 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
         },
 
         .bool_expr => {
-            if (std.mem.eql(u8, "true", text)) {
-            } else if (std.mem.eql(u8, "false", text)) {
+            if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_true).?, text)) {
+                try comp.appendOpCode(.TRUE);
+            } else if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_false).?, text)) {
+                try comp.appendOpCode(.FALSE);
             } else {
+                unreachable;
             }
+        },
+
+        .prefix_expr => {
+
+            if (std.mem.eql(u8, Token.lexeme(Token.Tag.bang).?, text)) {
+                try comp.appendOpCode(.NOT);
+            }else if (std.mem.eql(u8, Token.lexeme(Token.Tag.minus).?, text)) {
+                try comp.appendOpCode(.NEGATE);
+            } else {
+                unreachable;
+            }
+
+            const data = comp.ast.nodeData(node);
+            try comp.evalNodes(data.node); // right
         },
 
         else => {},
@@ -158,7 +176,6 @@ fn errorObject(comp: *Compiler, node: Ast.Node.Index, err: Ierror.Object.Tag) vo
 
 fn evalProgram(comp: *Compiler, node: Ast.Node.Index) Error!void {
     
-
     const data = comp.ast.nodeData(node);
     const list = comp.ast.extraDataSlice(data.extra_range, Ast.Node.Index);
 
