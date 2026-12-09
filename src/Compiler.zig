@@ -74,6 +74,7 @@ fn newChunk(comp: *Compiler) void {
         .code_range = code_range, 
         .constants_range = constant_range,
     };
+
 }
 
 fn appendOpCode(comp: *Compiler, opc: Vm.OpCode) Error!void {
@@ -146,12 +147,16 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
                 try comp.appendOpCode(.TRUE);
             } else if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_false).?, text)) {
                 try comp.appendOpCode(.FALSE);
+            }else if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_nill).?, text)) {
+                try comp.appendOpCode(.NILL);
             } else {
                 unreachable;
             }
         },
 
         .prefix_expr => {
+            const data = comp.ast.nodeData(node);
+            try comp.evalNodes(data.node); // right
 
             if (std.mem.eql(u8, Token.lexeme(Token.Tag.bang).?, text)) {
                 try comp.appendOpCode(.NOT);
@@ -160,12 +165,16 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             } else {
                 unreachable;
             }
-
-            const data = comp.ast.nodeData(node);
-            try comp.evalNodes(data.node); // right
+            
         },
 
-        else => {},
+//        .infix_expr => {
+//            const data = comp.ast.nodeData(node);
+//            const left = data.node_node.@"0";
+//            const right = data.node_node.@"1";
+//        },
+
+        else => unreachable,
     }
 }
 

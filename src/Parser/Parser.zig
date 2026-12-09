@@ -389,6 +389,7 @@ fn parsePrimaryExpression(parser: *Parser) Error!?Ast.Node.Index {
 
         .keyword_true,
         .keyword_false,
+        .keyword_nill,
         => try parser.addNode(.bool_expr),
 
         .lparen => try parser.parseGroupedExpression(),

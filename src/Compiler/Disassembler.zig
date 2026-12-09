@@ -72,18 +72,21 @@ fn disassembleChunk(dis: *Disassembler) void {
             continue :sw dis.instruction();
         },
 
-        .NOT,
         .NEGATE,
+        .NILL,
+        .NOT,
         .TRUE,
         .FALSE,
-        => |boolean| {
-            dis.printInstruction(boolean);
+        => |opcode| {
+            dis.printInstruction(opcode);
             continue :sw dis.instruction();
         },
 
         else => {},
     }
 
+    dis.offset = 0;
+    dis.print("\n", .{});
 }
 
 fn value(dis: *Disassembler) Vm.Value {
@@ -112,7 +115,10 @@ test "Disassembler" {
     defer io.unlockStderr();
     const writer = &stderr.file_writer.interface;
 
-    const source = "let x = !true;";
+    const source = 
+    \\let x = true; 
+    \\let y = -3;
+    ;
 
     var compiler = try Compiler.compile(testing.allocator, source);
     defer compiler.deinit();
