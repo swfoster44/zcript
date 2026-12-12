@@ -55,6 +55,7 @@ pub fn main(init: std.process.Init) !void {
     var compiler = try zcript.Compiler.compile(gpa, &ast);
     defer compiler.deinit();
 
+
     if (cli.debug()) compiler.disassemble(stdout);
 
      
