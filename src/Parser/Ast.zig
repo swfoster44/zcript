@@ -1,6 +1,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
+const builtin = @import("builtin");
 const Token = @import("Token.zig");
 const Lexer = @import("Lexer.zig");
 const Parser = @import("Parser.zig");
@@ -43,6 +44,10 @@ pub fn deinit(ast: *Ast, gpa: Allocator) void {
     gpa.free(ast.extra_data);
     ast.tokens.deinit(gpa);
     ast.nodes.deinit(gpa);
+
+    if (!builtin.is_test) {
+        gpa.free(ast.source);
+    }
 }
 
 pub fn nodeData(ast: *Ast, index: Node.Index) Node.Data {
@@ -79,6 +84,7 @@ pub fn tokenTag(ast: *Ast, index: Ast.TokenIndex) Token.Tag {
 pub fn extraDataSlice(ast: Ast, range: Node.SubRange, comptime T: type) []const T {
     return @ptrCast(ast.extra_data[@intFromEnum(range.start)..@intFromEnum(range.end)]);
 }
+
 
 
 pub fn extraData(ast: Ast, index: ExtraIndex, comptime T: type) T {
@@ -140,6 +146,10 @@ pub fn parseTokens(
     errdefer parser.nodes.deinit(gpa);
     errdefer parser.errors.deinit(gpa);
     errdefer parser.scratch.deinit(gpa);
+
+    if (!builtin.is_test) {
+        errdefer gpa.free(parser.source);
+    }
 
     try parser.parseRoot();
 
@@ -261,7 +271,7 @@ pub fn renderParserErrors(ast: *Ast, gpa: Allocator, writer: *Writer) !void {
         var o = obj;
         const string = try ie.parserErrorString(&o);
         defer gpa.free(string);
-        try writer.print("{s}", .{string});
+        try writer.print("{s}\n", .{string});
         try writer.flush();
     }
 }

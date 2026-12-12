@@ -8,7 +8,7 @@ const Vm = @import("Vm.zig");
 const Disassembler = @import("Compiler/Disassembler.zig");
 
 gpa: Allocator,
-ast: Ast,
+ast: *Ast,
 ierror: ?Ierror.Object,
 code: Vm.Code,
 constants: Vm.Constants,
@@ -21,8 +21,7 @@ const Error = error{
     Compiler,
 } || std.fmt.ParseIntError || std.fmt.ParseFloatError || Allocator.Error || Vm.Range.Error;
 
-pub fn compile(gpa: Allocator, source: []const u8) !Compiler {
-    const ast = try Ast.parse(gpa, source);
+pub fn compile(gpa: Allocator, ast: *Ast) Error!Compiler {
 
     var compiler = Compiler{
         .gpa = gpa,
@@ -31,6 +30,7 @@ pub fn compile(gpa: Allocator, source: []const u8) !Compiler {
         .code = .empty,
         .constants = .empty,
         .chunks = .empty,
+        //safety: this will be set by compiler.newChunk()
         .chunk = undefined, 
     };
 
@@ -43,7 +43,6 @@ pub fn deinit(comp: *Compiler) void {
     comp.chunks.deinit(comp.gpa);
     comp.constants.deinit(comp.gpa);
     comp.code.deinit(comp.gpa);
-    comp.ast.deinit(comp.gpa);
 }
 
 pub fn chunkSlice(comp: *Compiler, chunk: *Vm.Chunk) Vm.ChunkSlice {
@@ -168,14 +167,27 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             
         },
 
-//        .infix_expr => {
-//            const data = comp.ast.nodeData(node);
-//            const left = data.node_node.@"0";
-//            const right = data.node_node.@"1";
-//        },
+        .infix_expr => try comp.evalInfixExpr(node),
 
+        else => comp.errorObject(node, .unknown_expression_statement),
+    }
+}
+
+fn evalInfixExpr(comp: *Compiler, node: Ast.Node.Index) !void {
+    const data = comp.ast.nodeData(node);
+    const left = data.node_node.@"0";
+    const right = data.node_node.@"1";
+
+    switch (comp.ast.nodeTokenTag(node)) {
+        .plus => try comp.appendOpCode(.ADD),
+        .minus => try comp.appendOpCode(.SUBTRACT),
+        .asterix => try comp.appendOpCode(.MULTIPLY),
+        .slash => try comp.appendOpCode(.DIVIDE),
         else => unreachable,
     }
+
+    try comp.evalNodes(left);
+    try comp.evalNodes(right);
 }
 
 fn errorObject(comp: *Compiler, node: Ast.Node.Index, err: Ierror.Object.Tag) void {
@@ -205,6 +217,7 @@ pub fn disassemble(comp: *Compiler, writer: *Io.Writer) void {
         .writer = writer,
         .compiler = comp,
         .offset = 0,
+        //safety: this will be set calling dis.disassemble()
         .cur_chunk_slice = undefined,
     };
 

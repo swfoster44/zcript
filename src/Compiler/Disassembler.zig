@@ -3,6 +3,7 @@ const testing = std.testing;
 const Io = std.Io;
 const Vm = @import("../Vm.zig");
 const Compiler = @import("../Compiler.zig");
+const Ast = @import("../Parser/Ast.zig");
 
 writer: *Io.Writer,
 compiler: *Compiler,
@@ -72,6 +73,10 @@ fn disassembleChunk(dis: *Disassembler) void {
             continue :sw dis.instruction();
         },
 
+        .ADD,
+        .SUBTRACT,
+        .MULTIPLY,
+        .DIVIDE,
         .NEGATE,
         .NILL,
         .NOT,
@@ -118,9 +123,14 @@ test "Disassembler" {
     const source = 
     \\let x = true; 
     \\let y = -3;
+    \\let z = x + y - 1;
+    \\let a = 1 * (3 / 2);
+    \\let b = 1 ^ 6;
     ;
 
-    var compiler = try Compiler.compile(testing.allocator, source);
+    var ast = try Ast.parse(testing.allocator, source);
+    defer ast.deinit(testing.allocator);
+    var compiler = try Compiler.compile(testing.allocator, &ast);
     defer compiler.deinit();
     
     compiler.disassemble(writer);

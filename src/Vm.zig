@@ -80,15 +80,19 @@ pub const Range = struct {
 
 pub const OpCode = enum(BitSize) {
     RETURN,
-    CONSTANT, //arg
+    CONSTANT, // param
     IDENT,
-    ASSIGN,
+    ASSIGN, 
     TRUE,
     FALSE,
     NUMBER_VAL,
     NOT,
     NEGATE,
     NILL,
+    ADD,        // param1 param2
+    SUBTRACT,
+    MULTIPLY,
+    DIVIDE,
 };
 
 const Result = enum(u2) {

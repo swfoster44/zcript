@@ -6,13 +6,16 @@ position: usize,
 read_position: usize,
 cur_char: u8,
 
+
 const Lexer = @This();
+
 
 pub fn init(source: []const u8) Lexer {
     var l = Lexer{
         .source = source,
         .position = 0,
         .read_position = 0,
+        //safety: this will be set by the call to l.readChar();
         .cur_char = undefined,
     };
 
@@ -139,8 +142,11 @@ pub fn nextToken(lexer: *Lexer) Token {
         },
 
         '0'...'9' => blk: {
+
+            //safety: set by the following switch statement
             var t: Token.Tag = undefined;
 
+            // t will always be set
             switch (lexer.position) {
                 0 => {
                     switch (lexer.cur_char) {

@@ -33,6 +33,7 @@ pub const Object = struct {
         invalid_expression,
         ident_not_found,
         ident_exists,
+        unknown_expression_statement,
     };
 };
 
@@ -70,6 +71,7 @@ pub fn compilerErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
         .invalid_expression => "invalid expression",
         .ident_not_found => "identifier not found",
         .ident_exists => "identifier has already been declared",
+        .unknown_expression_statement => "unknown expression and/or statement",
         else => "fuck",
     };
 
