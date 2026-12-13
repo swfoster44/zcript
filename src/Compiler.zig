@@ -1,5 +1,6 @@
 const std = @import("std");
 const Io = std.Io;
+const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const Ast = @import("Parser/Ast.zig");
 const Token = @import("Parser/Token.zig");
@@ -212,16 +213,41 @@ fn evalProgram(comp: *Compiler, node: Ast.Node.Index) Error!void {
 
 }
 
-pub fn disassemble(comp: *Compiler, writer: *Io.Writer) void {
-    var dis = Disassembler{
-        .writer = writer,
-        .compiler = comp,
-        .offset = 0,
-        //safety: this will be set calling dis.disassemble()
-        .cur_chunk_slice = undefined,
+pub fn disassemble(comp: *Compiler, arena: Allocator, writer: *Io.Writer) void {
+    var dis = Disassembler.init(arena, comp);
+   
+    writer.print("== Debug ==\n", .{}) catch {
+        std.debug.panic("print failed", .{});
     };
 
-    dis.disassemble("Test");
+    writer.flush() catch {
+        std.debug.panic("flush failed", .{});
+    };
+
+    for (comp.chunks.items) |chunk| {
+        var ch: Vm.Chunk = chunk;
+        var slice = comp.chunkSlice(&ch);
+        const string = dis.disassemble(&slice);
+       
+        writer.print("{s}", .{string}) catch {
+            std.debug.panic("print failed", .{});
+        };
+
+        writer.flush() catch {
+            std.debug.panic("flush failed", .{});
+        };
+    } 
+}
+
+// used for testing
+pub fn disassemble2(comp: *Compiler, arena: Allocator) []u8 {
+    var dis = Disassembler.init(arena, comp);
+
+    var ch: Vm.Chunk = comp.chunks.items[0];
+    var slice = comp.chunkSlice(&ch);
+    const string = dis.disassemble(&slice);
+
+    return string;
 }
 
 test {
