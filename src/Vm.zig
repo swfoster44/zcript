@@ -1,12 +1,19 @@
 const std = @import("std");
+const Io = std.Io;
 
 ip: usize,
+stack: Stack,
+cur_chunk_slice: ChunkSlice,
+chunks: Chunks.Slice,
+constants: Constants.Slice,
+code: Code.Slice,
 
 const Vm = @This();
 
 pub const BitSize = u8;
 pub const IndexSize = usize;
 const MAX_LENGTH = 256;
+pub const STACK_SIZE = 512;
 
 pub const Float = f64;
 pub const Int = i64;
@@ -77,6 +84,30 @@ pub const Range = struct {
     
 };
 
+pub const Stack = struct {
+    arr: [STACK_SIZE] Value,
+    top: usize,
+
+    const Error = error {
+        Empty,
+        Full,
+    };
+
+    fn pop(stack: *Stack) Error!Value {
+        if (stack.top == 0) return Error.Empty;
+
+        stack.top -= 1;
+        const value = stack.arr[stack.top];
+        return value;
+    }
+
+    fn push(stack: *Stack, value: Value) Error!void {
+        if (stack.top == stack.arr.len) return Error.Full;
+        stack.arr[stack.top] = value;
+        stack.top += 1;
+    }
+};
+
 
 pub const OpCode = enum(BitSize) {
     RETURN,
@@ -103,3 +134,66 @@ const Result = enum(u2) {
 
 
 
+
+fn setChunkSlice(vm: *Vm, chunk: *Chunk) void {
+    const code_start = @backingInt(chunk.code_range.start);
+    const code_cntr = @backingInt(chunk.code_range.cntr);
+    const code = vm.code[code_start..code_start + code_cntr];
+
+    const constant_start = @backingInt(chunk.constants_range.start); 
+    const constant_cntr = @backingInt(chunk.constants_range.cntr);
+    const constants = vm.constants[constant_start..constant_start + constant_cntr];
+
+    vm.cur_chunk_slice = ChunkSlice{.code = code, .constants = constants};
+}
+
+pub fn run(vm: *Vm) !void {
+
+    for (vm.chunks) |chunk| {
+        vm.ip = 0;
+        vm.setChunkSlice(&chunk);
+        _ = vm.execute();
+    }
+}
+
+fn readInstruction(vm: *Vm) OpCode {
+    const opcode: OpCode = @fromBackingInt(vm.cur_chunk_slice.code[vm.ip]);
+    vm.ip += 1;
+    return opcode;
+}
+
+fn readConstant(vm: *Vm) Value {
+    const constant = vm.cur_chunk_slice.constants[vm.ip];
+    vm.ip += 1;
+    return constant;
+}
+
+fn printValue(vm: Vm, value: Value) !void {}
+
+fn traceExecution(vm: *Vm) !void {}
+
+fn execute(vm: *Vm) !Result {
+
+    while (true) {
+        const instruction = vm.readInstructionByte();
+
+        switch (instruction) {
+            .RETURN => return Result.ok,
+            .CONSTANT => {
+                //const constant = vm.readConstant();
+            },
+            .ADD => {},
+            .ASSIGN => {},
+            .DIVIDE => {},
+            .FALSE => {},
+            .TRUE => {},
+            .IDENT => {},
+            .MULTIPLY => {},
+            .NEGATE => {},
+            .NILL => {},
+            .NOT => {},
+            .NUMBER_VAL => {},
+            .SUBTRACT => {},
+        }
+    }
+}

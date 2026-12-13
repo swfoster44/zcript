@@ -31,7 +31,6 @@ pub fn main(init: std.process.Init) !void {
     cli.parse(args);
 
     var file = Io.Dir.cwd().openFile(io, cli.filePath(), .{}) catch |err| {
-            
         try cli.stderr.print("zcript: cannot open '{s}': {s}\n", .{ cli.filePath(), @errorName(err) });
         try cli.stderr.flush();
         std.process.exit(1);
@@ -46,6 +45,7 @@ pub fn main(init: std.process.Init) !void {
     var ast = try zcript.Ast.parse(gpa, source);
     defer ast.deinit(gpa);
 
+    //TODO: need to free the above objects before exiting.
     if (ast.errors.len > 0) {
         try ast.renderParserErrors(gpa, stderr);
         ast.deinit(gpa);
@@ -55,8 +55,18 @@ pub fn main(init: std.process.Init) !void {
     var compiler = try zcript.Compiler.compile(gpa, &ast);
     defer compiler.deinit();
 
-
     if (cli.debug()) compiler.disassemble(arena, stdout);
+
+    var vm = zcript.Vm{
+        .constants = compiler.constants.toOwnedSlice(gpa),
+        .code = compiler.code.toOwnedSlice(gpa),
+        .chunks = compiler.chunks.toOwnedSlice(gpa),
+        .ip = 0,
+        .cur_chunk = undefined,
+        .stack = .{ .top = 0, .arr = &.{}, }
+    };
+
+    try vm.run();
 }
 
 

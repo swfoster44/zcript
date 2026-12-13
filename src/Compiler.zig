@@ -1,6 +1,5 @@
 const std = @import("std");
 const Io = std.Io;
-const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const Ast = @import("Parser/Ast.zig");
 const Token = @import("Parser/Token.zig");
