@@ -1,5 +1,5 @@
 const std = @import("std");
-const Io = std.Io;
+const Allocator = std.mem.Allocator;
 
 ip: usize,
 stack: Stack,
@@ -132,8 +132,11 @@ const Result = enum(u2) {
     runtime_error,
 };
 
-
-
+pub fn deinit(vm: *Vm, gpa: Allocator) void {
+    gpa.free(vm.constants);
+    gpa.free(vm.code);
+    gpa.free(vm.chunks);
+}
 
 fn setChunkSlice(vm: *Vm, chunk: *Chunk) void {
     const code_start = @backingInt(chunk.code_range.start);
@@ -150,9 +153,10 @@ fn setChunkSlice(vm: *Vm, chunk: *Chunk) void {
 pub fn run(vm: *Vm) !void {
 
     for (vm.chunks) |chunk| {
+        var ch = chunk;
         vm.ip = 0;
-        vm.setChunkSlice(&chunk);
-        _ = vm.execute();
+        vm.setChunkSlice(&ch);
+        _ = try vm.execute();
     }
 }
 
@@ -168,14 +172,14 @@ fn readConstant(vm: *Vm) Value {
     return constant;
 }
 
-fn printValue(vm: Vm, value: Value) !void {}
-
-fn traceExecution(vm: *Vm) !void {}
+//fn printValue(vm: Vm, value: Value) !void {}
+//
+//fn traceExecution(vm: *Vm) !void {}
 
 fn execute(vm: *Vm) !Result {
 
     while (true) {
-        const instruction = vm.readInstructionByte();
+        const instruction = vm.readInstruction();
 
         switch (instruction) {
             .RETURN => return Result.ok,

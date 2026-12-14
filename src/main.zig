@@ -28,10 +28,19 @@ pub fn main(init: std.process.Init) !void {
 
     var cli = zcript.Cli.init(gpa, io, stderr);
     defer cli.deinit();
-    cli.parse(args);
+    
 
-    var file = Io.Dir.cwd().openFile(io, cli.filePath(), .{}) catch |err| {
-        try cli.stderr.print("zcript: cannot open '{s}': {s}\n", .{ cli.filePath(), @errorName(err) });
+    if (cli.parse(args) == null) {
+        return;
+    }
+
+    const fp = cli.filePath();
+    if (std.mem.eql(u8, fp, "")) {
+        return;
+    }
+
+    var file = Io.Dir.cwd().openFile(io, fp, .{}) catch |err| {
+        try cli.stderr.print("zcript: cannot open '{s}': {s}\n", .{ fp, @errorName(err) });
         try cli.stderr.flush();
         std.process.exit(1);
     };
@@ -57,14 +66,17 @@ pub fn main(init: std.process.Init) !void {
 
     if (cli.debug()) compiler.disassemble(arena, stdout);
 
+    const arr : [zcript.Vm.STACK_SIZE] zcript.Vm.Value = undefined;
+
     var vm = zcript.Vm{
-        .constants = compiler.constants.toOwnedSlice(gpa),
-        .code = compiler.code.toOwnedSlice(gpa),
-        .chunks = compiler.chunks.toOwnedSlice(gpa),
+        .constants = try compiler.constants.toOwnedSlice(gpa),
+        .code = try compiler.code.toOwnedSlice(gpa),
+        .chunks = try compiler.chunks.toOwnedSlice(gpa),
         .ip = 0,
-        .cur_chunk = undefined,
-        .stack = .{ .top = 0, .arr = &.{}, }
+        .cur_chunk_slice = undefined,
+        .stack = .{ .top = 0, .arr = arr, },
     };
+    defer vm.deinit(gpa);
 
     try vm.run();
 }

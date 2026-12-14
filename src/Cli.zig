@@ -60,42 +60,38 @@ pub fn deinit(cli: *Cli) void {
     }
 }
 
-fn addToken(cli: *Cli, tag: Token.Tag, arg_val: ArgVal) void {
+fn addToken(cli: *Cli, tag: Token.Tag, arg_val: ArgVal) ?void {
     cli.tokens.append(
         cli.gpa,
         Token{.tag = tag, .value = arg_val},
     ) catch {
-        cli.errorExit(.OutOfMemory, .{"Tokens"});
+        return cli.errorMessage(.OutOfMemory, .{"Tokens"});
     };
 }
 
-fn printStdErr(cli: *Cli, comptime fmt: []const u8, args: anytype) void {
+fn printStdErr(cli: *Cli, comptime fmt: []const u8, args: anytype) ?void {
     cli.stderr.print(fmt, args) catch {
         cli.deinit();
-        std.debug.panic("could not write stderr", .{});
+        std.debug.panic("Cannot print to stderr", .{});
     };
 
     cli.stderr.flush() catch {
         cli.deinit();
-        std.debug.panic("could not flush stderr", .{});
+        std.debug.panic("Cannot flush stderr", .{});
     };
 }
 
-fn errorExit(cli: *Cli, err: Error, args: anytype) void {
-
-    switch (err) {
-        .InvalidArgument => cli.printStdErr("invlid arg: '{s}'", args),
-        .Argument => cli.printStdErr("arguments must begin with a '{s}'", args),
-        .OutOfMemory => cli.printStdErr("{s} is out of memory", args),
-        .MissingValue => cli.printStdErr("{s} requires a value", args),
-    }
-
-    cli.deinit();
-    std.process.exit(1);
+fn errorMessage(cli: *Cli, err: Error, args: anytype) ?void {
+    return switch (err) {
+        .InvalidArgument => cli.printStdErr("invlid arg: '{s}'\n", args),
+        .Argument => cli.printStdErr("arguments must begin with a '{s}'\n", args),
+        .OutOfMemory => cli.printStdErr("{s} is out of memory\n", args),
+        .MissingValue => cli.printStdErr("{s} requires a value\n", args),
+    };
 }
 
 //expects args.len > 1 
-pub fn parse(cli: *Cli, args: Args) void {
+pub fn parse(cli: *Cli, args: Args) ?void {
 
     var index: usize = 1;
 
@@ -104,7 +100,7 @@ pub fn parse(cli: *Cli, args: Args) void {
         const arg = args[index];
 
         if(!std.mem.startsWith(u8, arg, "-")) {
-            return cli.errorExit(Error.Argument, .{"-"});
+           return cli.errorMessage(Error.Argument, .{"-"});
         }
 
         const trimmed_arg = std.mem.trimStart(u8, arg, "-");
@@ -130,20 +126,28 @@ pub fn parse(cli: *Cli, args: Args) void {
                 .value => |t| {
                     
                     // -value is not allowed
-                    if (found_arg_type == .none) cli.errorExit(.InvalidArgument, .{@tagName(t)});
+                    if (found_arg_type == .none) return cli.errorMessage(.InvalidArgument, .{@tagName(t)});
 
-                    if (index >= args.len) cli.errorExit(.MissingValue, .{@tagName(found_arg_type)});
+                    if (index >= args.len) {
+                        return cli.errorMessage(.MissingValue, .{@tagName(found_arg_type)});
+                    }
+
                     value = std.mem.span(args[index].ptr);
 
                     index += 1;
                 },
 
-                else => |t| cli.errorExit(.InvalidArgument, .{@tagName(t)}),
+                else => |t| {
+                    return cli.errorMessage(.InvalidArgument, .{@tagName(t)});
+                },
             }
 
-            cli.addToken(found_arg_type, value);
+            if (cli.addToken(found_arg_type, value) == null) {
+                return null;
+            }
+
         } else {
-            cli.errorExit(.InvalidArgument, .{arg});
+            return cli.errorMessage(.InvalidArgument, .{arg});
         }
 
         
@@ -156,9 +160,6 @@ pub fn filePath(cli: *Cli) []const u8 {
             return cli.tokens.items(.value)[i];
         }
     }
-    
-    cli.errorExit(.MissingValue, .{@tagName(Token.Tag.file)});
-
     return "";
 }
 
@@ -172,7 +173,4 @@ pub fn debug(cli: *Cli) bool {
     return false;
 }
 
-//
-//test "parse" {
-//
-//}
+
