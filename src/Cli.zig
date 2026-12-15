@@ -69,7 +69,7 @@ fn addToken(cli: *Cli, tag: Token.Tag, arg_val: ArgVal) ?void {
     };
 }
 
-fn printStdErr(cli: *Cli, comptime fmt: []const u8, args: anytype) ?void {
+fn printStdErr(cli: *Cli, comptime fmt: []const u8, args: anytype) void {
     cli.stderr.print(fmt, args) catch {
         cli.deinit();
         std.debug.panic("Cannot print to stderr", .{});

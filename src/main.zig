@@ -28,7 +28,6 @@ pub fn main(init: std.process.Init) !void {
 
     var cli = zcript.Cli.init(gpa, io, stderr);
     defer cli.deinit();
-    
 
     if (cli.parse(args) == null) {
         return;
@@ -54,6 +53,13 @@ pub fn main(init: std.process.Init) !void {
     var ast = try zcript.Ast.parse(gpa, source);
     defer ast.deinit(gpa);
 
+    if (cli.debug()) { 
+        const string = try ast.render(gpa, false);
+        defer gpa.free(string);
+        try stdout.print("{s}\n\n", .{string});
+        try stdout.flush();
+    }
+
     //TODO: need to free the above objects before exiting.
     if (ast.errors.len > 0) {
         try ast.renderParserErrors(gpa, stderr);
@@ -75,8 +81,10 @@ pub fn main(init: std.process.Init) !void {
         .ip = 0,
         .cur_chunk_slice = undefined,
         .stack = .{ .top = 0, .arr = arr, },
+        .writer = stderr,
+        .gpa = gpa,
     };
-    defer vm.deinit(gpa);
+    defer vm.deinit();
 
     try vm.run();
 }

@@ -1,5 +1,6 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const Io = std.Io;
 
 ip: usize,
 stack: Stack,
@@ -7,6 +8,8 @@ cur_chunk_slice: ChunkSlice,
 chunks: Chunks.Slice,
 constants: Constants.Slice,
 code: Code.Slice,
+writer: *Io.Writer,
+gpa: Allocator,
 
 const Vm = @This();
 
@@ -31,6 +34,8 @@ pub const Value = union(Tag){
         string,
     };
 };
+
+
 
 pub const Code = std.ArrayList(BitSize);
 pub const Constants = std.ArrayList(Value);
@@ -63,8 +68,8 @@ pub const Range = struct {
         _,
     };
 
-    pub fn increase(range: *Range) Error!void {
-        if (@backingInt(range.cntr) > MAX_LENGTH) return Error.Range;
+    pub fn increase(range: *Range) Range.Error!void {
+        if (@backingInt(range.cntr) > MAX_LENGTH) return Range.Error.Range;
 
         const new_end: u8 = @intFromEnum(range.cntr) + 1;
         range.cntr = @enumFromInt(new_end);
@@ -93,18 +98,23 @@ pub const Stack = struct {
         Full,
     };
 
-    fn pop(stack: *Stack) Error!Value {
-        if (stack.top == 0) return Error.Empty;
+    fn pop(stack: *Stack) Stack.Error!Value {
+        if (stack.top == 0) return Stack.Error.Empty;
 
         stack.top -= 1;
         const value = stack.arr[stack.top];
+        stack.arr[stack.top] = undefined;
         return value;
     }
 
-    fn push(stack: *Stack, value: Value) Error!void {
-        if (stack.top == stack.arr.len) return Error.Full;
+    fn push(stack: *Stack, value: Value) Stack.Error!void {
+        if (stack.top == stack.arr.len) return Stack.Error.Full;
         stack.arr[stack.top] = value;
         stack.top += 1;
+    }
+
+    fn reset(stack: *Stack) void {
+        stack.top = 0;
     }
 };
 
@@ -132,10 +142,28 @@ const Result = enum(u2) {
     runtime_error,
 };
 
-pub fn deinit(vm: *Vm, gpa: Allocator) void {
-    gpa.free(vm.constants);
-    gpa.free(vm.code);
-    gpa.free(vm.chunks);
+const Error = enum {
+    NotANumber,
+    NotABinaryOperator,
+};
+
+fn runtimeError(vm: *Vm, err: Error) !Result {
+    
+    const msg = switch (err) {
+        .NotANumber => "Operand must be a number.",
+        .NotABinaryOperator => "Invalid binary operation.",
+    };
+
+    try vm.writer.print("{s}\n", .{msg});
+    try vm.writer.flush();
+    return Result.runtime_error;
+}
+
+pub fn deinit(vm: *Vm) void {
+
+    vm.gpa.free(vm.constants);
+    vm.gpa.free(vm.code);
+    vm.gpa.free(vm.chunks);
 }
 
 fn setChunkSlice(vm: *Vm, chunk: *Chunk) void {
@@ -160,6 +188,45 @@ pub fn run(vm: *Vm) !void {
     }
 }
 
+fn execute(vm: *Vm) !Result {
+
+    while (true) {
+        const instruction = vm.readInstruction();
+
+        switch (instruction) {
+            .RETURN => return Result.ok,
+            .CONSTANT => try vm.stack.push(vm.readConstant()),
+            
+            .ADD,
+            .SUBTRACT,
+            .MULTIPLY,
+            .DIVIDE, 
+            =>  |operator| {
+                const result = try vm.binaryOperation(operator);
+                if (result != .ok) return result;
+            } ,
+
+            .ASSIGN => {},
+            .FALSE => {},
+            .TRUE => {},
+            .IDENT => {},
+            .NEGATE => {
+                const value = try vm.stack.pop();
+
+                switch (value) {
+                    .int => try vm.stack.push(Value{.int = -value.int}),
+                    .float => try vm.stack.push(Value{.float = -value.float}),
+                    else => return try vm.runtimeError(.NotANumber),
+                }
+                
+            },
+            .NILL => {},
+            .NOT => {},
+            .NUMBER_VAL => {},
+        }
+    }
+}
+
 fn readInstruction(vm: *Vm) OpCode {
     const opcode: OpCode = @fromBackingInt(vm.cur_chunk_slice.code[vm.ip]);
     vm.ip += 1;
@@ -172,32 +239,86 @@ fn readConstant(vm: *Vm) Value {
     return constant;
 }
 
-//fn printValue(vm: Vm, value: Value) !void {}
-//
-//fn traceExecution(vm: *Vm) !void {}
-
-fn execute(vm: *Vm) !Result {
-
-    while (true) {
-        const instruction = vm.readInstruction();
-
-        switch (instruction) {
-            .RETURN => return Result.ok,
-            .CONSTANT => {
-                //const constant = vm.readConstant();
-            },
-            .ADD => {},
-            .ASSIGN => {},
-            .DIVIDE => {},
-            .FALSE => {},
-            .TRUE => {},
-            .IDENT => {},
-            .MULTIPLY => {},
-            .NEGATE => {},
-            .NILL => {},
-            .NOT => {},
-            .NUMBER_VAL => {},
-            .SUBTRACT => {},
-        }
-    }
+fn getTag(_: *Vm, value: *Value) Value.Tag {
+    return switch (value.*) {
+        .int => Value.Tag.int,
+        .float => Value.Tag.float,
+        .string => Value.Tag.string,
+    };
 }
+
+fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
+    var first = try vm.stack.pop();
+    var second = try vm.stack.pop();
+
+    
+    const second_tag = vm.getTag(&second);
+
+    switch (vm.getTag(&first)) {
+        .int => |t| {
+
+            if (t == second_tag) {
+                // int op int
+
+                switch (operator) {
+                    .ADD => try vm.stack.push(Value{.int = first.int + second.int}), 
+                    .SUBTRACT => try vm.stack.push(Value{.int = first.int - second.int}),
+                    .MULTIPLY => try vm.stack.push(Value{.int = first.int * second.int}),
+                    .DIVIDE => try vm.stack.push(Value{.int = @divFloor(first.int, second.int)}),
+                    else => return try vm.runtimeError(.NotABinaryOperator),
+                }
+            } else if (second == .float) {
+                // int op float
+
+                const result: Float =  @floatFromInt(first.int) ;
+                
+                switch (operator) {
+                    .ADD => try vm.stack.push(Value{.float = result + second.float}), 
+                    .SUBTRACT => try vm.stack.push(Value{.float = result - second.float}),
+                    .MULTIPLY => try vm.stack.push(Value{.float = result * second.float}),
+                    .DIVIDE => try vm.stack.push(Value{.float = result / second.float}),
+                    else => return try vm.runtimeError(.NotABinaryOperator),
+                }
+            } else {
+                return try vm.runtimeError(.NotANumber);
+            }
+
+
+        },
+
+        .float => |t| { 
+
+            if (t == second_tag) {
+                //float op float
+
+                switch (operator) {
+                    .ADD => try vm.stack.push(Value{.float = first.float + second.float}), 
+                    .SUBTRACT => try vm.stack.push(Value{.float = first.float - second.float}),
+                    .MULTIPLY => try vm.stack.push(Value{.float = first.float * second.float}),
+                    .DIVIDE => try vm.stack.push(Value{.float = first.float / second.float}),
+                    else => return try vm.runtimeError(.NotABinaryOperator),
+                }
+            } else if (second_tag == .int) {
+                //float op int
+
+                const result: Float =  @floatFromInt(second.int);
+
+                switch (operator) {
+                    .ADD => try vm.stack.push(Value{.float = first.float + result}), 
+                    .SUBTRACT => try vm.stack.push(Value{.float = first.float - result}),
+                    .MULTIPLY => try vm.stack.push(Value{.float = first.float * result}),
+                    .DIVIDE => try vm.stack.push(Value{.float = first.float / result}),
+                    else => return try vm.runtimeError(.NotABinaryOperator),
+                }
+            } else {
+                return try vm.runtimeError(.NotANumber);
+            }
+
+        },
+        else => return try vm.runtimeError(.NotANumber),
+    } 
+    
+    return Result.ok;
+}
+
+
