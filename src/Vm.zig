@@ -22,6 +22,7 @@ pub const Float = f64;
 pub const Int = i64;
 pub const String = []const u8;
 pub const Char = u8;
+pub const Boolean = bool;
 
 pub const Value = union(Tag){
 
@@ -29,12 +30,14 @@ pub const Value = union(Tag){
     int: Int,
     string: String,
     char: Char,
+    boolean: Boolean, 
 
     const Tag = enum(u8) {
         float,
         int,
         string,
         char,
+        boolean,
     };
 };
 
@@ -148,6 +151,8 @@ const Result = enum(u2) {
 const Error = enum {
     NotANumber,
     NotABinaryOperator,
+    NotABoolean,
+    NotFalsifiable,
 };
 
 fn runtimeError(vm: *Vm, err: Error) !Result {
@@ -155,6 +160,8 @@ fn runtimeError(vm: *Vm, err: Error) !Result {
     const msg = switch (err) {
         .NotANumber => "Operand must be a number.",
         .NotABinaryOperator => "Invalid binary operation.",
+        .NotABoolean => "Value is not a boolean",
+        .NotFalsifiable => "Value is not falsifiable",
     };
 
     try vm.writer.print("{s}\n", .{msg});
@@ -209,10 +216,13 @@ fn execute(vm: *Vm) !Result {
                 if (result != .ok) return result;
             } ,
 
+            .FALSE => try vm.stack.push(Value{.boolean = false}),
+            .TRUE => try vm.stack.push(Value{.boolean = true}),
+
             .ASSIGN => {},
-            .FALSE => {},
-            .TRUE => {},
+            
             .IDENT => {},
+            
             .NEGATE => {
                 const value = try vm.stack.pop();
 
@@ -223,12 +233,48 @@ fn execute(vm: *Vm) !Result {
                 }
                 
             },
+            
             .NILL => try vm.stack.push(Value{.char = 0}),
-            .NOT => {},
+            
+            .NOT => {
+                const value = try vm.stack.pop();
+                switch (value) {
+                    .boolean => try vm.stack.push(Value{.boolean = !value.boolean}),
+                    .char => |c| {
+                        if (vm.isNill(&value)) {
+                            try vm.stack.push(Value{.char = c});
+                        }
+
+                        return try vm.runtimeError(.NotFalsifiable);
+                    },
+                    else => return try vm.runtimeError(.NotABoolean),
+                }
+            },
+            
             .NUMBER_VAL => {},
         }
     }
 }
+
+fn isNill(_: Vm, value: *Value) bool {
+    return switch (value) {
+        .char => if (value.char == 0) true else false,
+        else => false,
+    };
+}
+
+fn isBool(_: Vm, value: *Value) bool {
+    return switch (value) {
+        .boolean => true,
+        else => false,
+    };
+}
+
+// for now, only bools and nill can be falsey
+fn isFalsey(vm: Vm, value: *Value) bool {
+    return vm.isNill(value) or vm.isBool(value);
+}
+
 
 fn readInstruction(vm: *Vm) OpCode {
     const opcode: OpCode = @fromBackingInt(vm.cur_chunk_slice.code[vm.ip]);

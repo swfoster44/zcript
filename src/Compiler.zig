@@ -137,6 +137,8 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
         },
 
         .ident_expr => {
+
+            //TODO: Check against keywords
             const ident = comp.ast.nodeTokenLiteral(node);
             try comp.appendOpCodeValue(.IDENT, .{ .string = ident });
         },
@@ -147,11 +149,19 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             } else if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_false).?, text)) {
                 try comp.appendOpCode(.FALSE);
             } else {
+                //TODO: replace these with errors
                 unreachable;
             }
         },
 
-        .null_expr => try comp.appendOpCode(.NILL),
+        .null_expr => {
+            if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_nill))) {
+                try comp.appendOpCode(.NILL);
+            } else {
+                unreachable;
+            }
+
+        },
 
         .prefix_expr => {
             const data = comp.ast.nodeData(node);
