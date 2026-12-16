@@ -42,12 +42,13 @@ pub fn main(init: std.process.Init) !void {
         try cli.stderr.flush();
         std.process.exit(1);
     };
-    defer file.close(io);
+    errdefer file.close(io);
 
     var read_buffer: [10240]u8 = undefined;
     var file_reader = file.reader(io, &read_buffer);
     // freed by ast
     const source = try file_reader.interface.allocRemaining(gpa, .limited(9728));
+    file.close(io);
 
     var ast = try zcript.Ast.parse(gpa, source);
     defer ast.deinit(gpa);
