@@ -184,6 +184,7 @@ pub const Node = struct {
         prefix_expr,
         int_expr,
         bool_expr,
+        null_expr,
         infix_expr,
         if_expr,
         func_lit_expr,

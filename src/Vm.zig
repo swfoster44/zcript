@@ -21,17 +21,20 @@ pub const STACK_SIZE = 512;
 pub const Float = f64;
 pub const Int = i64;
 pub const String = []const u8;
+pub const Char = u8;
 
 pub const Value = union(Tag){
 
     float: Float,
     int: Int,
-    string: String, 
+    string: String,
+    char: Char,
 
     const Tag = enum(u8) {
         float,
         int,
         string,
+        char,
     };
 };
 
@@ -220,7 +223,7 @@ fn execute(vm: *Vm) !Result {
                 }
                 
             },
-            .NILL => {},
+            .NILL => try vm.stack.push(Value{.char = 0}),
             .NOT => {},
             .NUMBER_VAL => {},
         }
@@ -244,6 +247,7 @@ fn getTag(_: *Vm, value: *Value) Value.Tag {
         .int => Value.Tag.int,
         .float => Value.Tag.float,
         .string => Value.Tag.string,
+        .char => Value.Tag.string,
     };
 }
 

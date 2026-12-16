@@ -59,6 +59,7 @@ pub fn expressions(render: *Render, index: Ast.Node.Index) Allocator.Error!void 
             if (render.precedence) try render.append(")");
         },
 
+        .null_expr,
         .ident_expr,
         .int_expr,
         .bool_expr,

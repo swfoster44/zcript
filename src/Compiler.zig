@@ -146,12 +146,12 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
                 try comp.appendOpCode(.TRUE);
             } else if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_false).?, text)) {
                 try comp.appendOpCode(.FALSE);
-            }else if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_nill).?, text)) {
-                try comp.appendOpCode(.NILL);
             } else {
                 unreachable;
             }
         },
+
+        .null_expr => try comp.appendOpCode(.NILL),
 
         .prefix_expr => {
             const data = comp.ast.nodeData(node);
