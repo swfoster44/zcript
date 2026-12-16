@@ -26,12 +26,12 @@ pub const ExtraIndex = enum(u32) {
     _,
 
     pub fn toIndex(extra: ExtraIndex) Node.Index {
-        const int = @intFromEnum(extra);
-        return @enumFromInt(int);
+        const int = @backingInt(extra);
+        return @fromBackingInt(@intCast(int));
     }
 
     pub fn toInt(extra: ExtraIndex) u32 {
-        return @intFromEnum(extra);
+        return @backingInt(extra);
     }
 };
 
@@ -51,11 +51,11 @@ pub fn deinit(ast: *Ast, gpa: Allocator) void {
 }
 
 pub fn nodeData(ast: *Ast, index: Node.Index) Node.Data {
-    return ast.nodes.items(.data)[@intFromEnum(index)];
+    return ast.nodes.items(.data)[@backingInt(index)];
 }
 
 pub fn nodeTag(ast: *Ast, index: Node.Index) Node.Tag {
-    return ast.nodes.items(.tag)[@intFromEnum(index)];
+    return ast.nodes.items(.tag)[@backingInt(index)];
 }
 
 pub fn nodeTokenLiteral(ast: *Ast, index: Node.Index) []const u8 {
@@ -64,7 +64,7 @@ pub fn nodeTokenLiteral(ast: *Ast, index: Node.Index) []const u8 {
 }
 
 pub fn nodeTokenIndex(ast: *Ast, index: Node.Index) Ast.TokenIndex {
-    return ast.nodes.items(.main_token)[@intFromEnum(index)];
+    return ast.nodes.items(.main_token)[@backingInt(index)];
 }
 
 pub fn tokenLiteral(ast: *Ast, token_index: TokenIndex) []const u8 {
@@ -82,21 +82,19 @@ pub fn tokenTag(ast: *Ast, index: Ast.TokenIndex) Token.Tag {
 }
 
 pub fn extraDataSlice(ast: Ast, range: Node.SubRange, comptime T: type) []const T {
-    return @ptrCast(ast.extra_data[@intFromEnum(range.start)..@intFromEnum(range.end)]);
+    return @ptrCast(ast.extra_data[@backingInt(range.start)..@backingInt(range.end)]);
 }
-
-
 
 pub fn extraData(ast: Ast, index: ExtraIndex, comptime T: type) T {
     //const fields = std.meta.fields(T);
     const info = @typeInfo(T).@"struct";
     var result: T = undefined;
-    inline for (info.field_names, info.field_types, 0..) |name, ftype,i| {
+    inline for (info.field_names, info.field_types, 0..) |name, ftype, i| {
         @field(result, name) = switch (ftype) {
             Node.Index,
             ExtraIndex,
-            => @enumFromInt(ast.extra_data[@intFromEnum(index) + i]),
-            TokenIndex => ast.extra_data[@intFromEnum(index) + i],
+            => @fromBackingInt(@intCast(ast.extra_data[@backingInt(index) + i])),
+            TokenIndex => ast.extra_data[@backingInt(index) + i],
             else => unreachable,
         };
     }
@@ -220,7 +218,6 @@ pub const Node = struct {
         then_expr: Index,
         else_expr: Index,
     };
-
 };
 
 pub const Position = struct {
@@ -241,7 +238,7 @@ pub fn position(ast: *Ast, token: TokenIndex) Position {
 
     while (true) {
         if (start >= location.end) break;
-        
+
         const source_slice = ast.source[start..];
         const new_line = std.mem.findScalar(u8, source_slice, '\n');
 
@@ -250,11 +247,9 @@ pub fn position(ast: *Ast, token: TokenIndex) Position {
             start += nl + 1;
             begin_nl = end_nl;
             end_nl += nl;
-
         } else {
             break;
         }
-
     }
 
     return .{
@@ -262,7 +257,7 @@ pub fn position(ast: *Ast, token: TokenIndex) Position {
         .column = (location.start - begin_nl) + 1,
         .begin_new_line = begin_nl,
         .end_new_line = end_nl,
-    }; 
+    };
 }
 
 pub fn renderParserErrors(ast: *Ast, gpa: Allocator, writer: *Writer) !void {
@@ -294,7 +289,7 @@ pub fn render(ast: *Ast, gpa: Allocator, precedence: bool) Allocator.Error![]u8 
 
     // TODO: this needs to be changed
     for (ast.extra_data[start..end]) |index| {
-        try renderer.statements(@enumFromInt(index));
+        try renderer.statements(@fromBackingInt(@intCast(index)));
     }
     return try renderer.string();
 }

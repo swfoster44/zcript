@@ -22,7 +22,6 @@ const Error = error{
 } || std.fmt.ParseIntError || std.fmt.ParseFloatError || Allocator.Error || Vm.Range.Error;
 
 pub fn compile(gpa: Allocator, ast: *Ast) Error!Compiler {
-
     var compiler = Compiler{
         .gpa = gpa,
         .ast = ast,
@@ -31,7 +30,7 @@ pub fn compile(gpa: Allocator, ast: *Ast) Error!Compiler {
         .constants = .empty,
         .chunks = .empty,
         //safety: this will be set by compiler.newChunk()
-        .chunk = undefined, 
+        .chunk = undefined,
     };
 
     compiler.newChunk();
@@ -48,17 +47,16 @@ pub fn deinit(comp: *Compiler) void {
 pub fn chunkSlice(comp: *Compiler, chunk: *Vm.Chunk) Vm.ChunkSlice {
     const code_start = @backingInt(chunk.code_range.start);
     const code_cntr = @backingInt(chunk.code_range.cntr);
-    const code = comp.code.items[code_start..code_start + code_cntr];
+    const code = comp.code.items[code_start .. code_start + code_cntr];
 
-    const constant_start = @backingInt(chunk.constants_range.start); 
+    const constant_start = @backingInt(chunk.constants_range.start);
     const constant_cntr = @backingInt(chunk.constants_range.cntr);
-    const constants = comp.constants.items[constant_start..constant_start + constant_cntr];
+    const constants = comp.constants.items[constant_start .. constant_start + constant_cntr];
 
-    return Vm.ChunkSlice{.code = code, .constants = constants};
+    return Vm.ChunkSlice{ .code = code, .constants = constants };
 }
 
 fn newChunk(comp: *Compiler) void {
-
     const code_range = Vm.Range{
         .start = @fromBackingInt(comp.code.items.len),
         .cntr = @fromBackingInt(0),
@@ -70,10 +68,9 @@ fn newChunk(comp: *Compiler) void {
     };
 
     comp.chunk = Vm.Chunk{
-        .code_range = code_range, 
+        .code_range = code_range,
         .constants_range = constant_range,
     };
-
 }
 
 fn appendOpCode(comp: *Compiler, opc: Vm.OpCode) Error!void {
@@ -109,14 +106,14 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
     if (comp.ierror != null) return;
 
     const tag = comp.ast.nodeTag(node);
-    
+
     const text = if (tag != .root) comp.ast.nodeTokenLiteral(node) else "";
 
     switch (tag) {
         .root => try comp.evalProgram(node),
 
-        .int_expr =>  {
-            const int =  std.fmt.parseInt(Vm.Int, text, 10) catch {
+        .int_expr => {
+            const int = std.fmt.parseInt(Vm.Int, text, 10) catch {
                 comp.errorObject(node, .not_integer);
                 return;
             };
@@ -160,7 +157,6 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             } else {
                 unreachable;
             }
-
         },
 
         .prefix_expr => {
@@ -169,12 +165,11 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
 
             if (std.mem.eql(u8, Token.lexeme(Token.Tag.bang).?, text)) {
                 try comp.appendOpCode(.NOT);
-            }else if (std.mem.eql(u8, Token.lexeme(Token.Tag.minus).?, text)) {
+            } else if (std.mem.eql(u8, Token.lexeme(Token.Tag.minus).?, text)) {
                 try comp.appendOpCode(.NEGATE);
             } else {
                 unreachable;
             }
-            
         },
 
         .infix_expr => try comp.evalInfixExpr(node),
@@ -202,29 +197,27 @@ fn evalInfixExpr(comp: *Compiler, node: Ast.Node.Index) !void {
 
 fn errorObject(comp: *Compiler, node: Ast.Node.Index, err: Ierror.Object.Tag) void {
     const token = comp.ast.nodeTokenIndex(node);
-    comp.ierror = Ierror.Object{.tag = err, .token = token};
+    comp.ierror = Ierror.Object{ .tag = err, .token = token };
 }
 
 fn evalProgram(comp: *Compiler, node: Ast.Node.Index) Error!void {
-    
     const data = comp.ast.nodeData(node);
     const list = comp.ast.extraDataSlice(data.extra_range, Ast.Node.Index);
 
     for (list) |index| {
         try comp.evalNodes(index);
-       
-        if (comp.ierror != null) return;
-        
-        try comp.appendOpCode(.RETURN);
-        try comp.chunks.append(comp.gpa,comp.chunk);
-        comp.newChunk();     
-    }
 
+        if (comp.ierror != null) return;
+
+        try comp.appendOpCode(.RETURN);
+        try comp.chunks.append(comp.gpa, comp.chunk);
+        comp.newChunk();
+    }
 }
 
 pub fn disassemble(comp: *Compiler, arena: Allocator, writer: *Io.Writer) void {
     var dis = Disassembler.init(arena, comp);
-   
+
     writer.print("== Debug ==\n", .{}) catch {
         std.debug.panic("print failed", .{});
     };
@@ -237,7 +230,7 @@ pub fn disassemble(comp: *Compiler, arena: Allocator, writer: *Io.Writer) void {
         var ch: Vm.Chunk = chunk;
         var slice = comp.chunkSlice(&ch);
         const string = dis.disassemble(&slice);
-       
+
         writer.print("{s}", .{string}) catch {
             std.debug.panic("print failed", .{});
         };
@@ -245,7 +238,7 @@ pub fn disassemble(comp: *Compiler, arena: Allocator, writer: *Io.Writer) void {
         writer.flush() catch {
             std.debug.panic("flush failed", .{});
         };
-    } 
+    }
 }
 
 // used for testing

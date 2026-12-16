@@ -4,16 +4,15 @@ const Io = std.Io;
 const zcript = @import("zcript");
 
 pub fn main(init: std.process.Init) !void {
-    
     const arena = init.arena.allocator();
-    
+
     const args = try init.minimal.args.toSlice(arena);
-  
+
     const io = init.io;
     const gpa = init.gpa;
 
     if (args.len == 1) {
-        var repl = zcript.Repl{.gpa = gpa, .io = io};
+        var repl = zcript.Repl{ .gpa = gpa, .io = io };
         try repl.run();
         return;
     }
@@ -53,13 +52,6 @@ pub fn main(init: std.process.Init) !void {
     var ast = try zcript.Ast.parse(gpa, source);
     defer ast.deinit(gpa);
 
-    if (cli.debug()) { 
-        const string = try ast.render(gpa, false);
-        defer gpa.free(string);
-        try stdout.print("{s}\n\n", .{string});
-        try stdout.flush();
-    }
-
     //TODO: need to free the above objects before exiting.
     if (ast.errors.len > 0) {
         try ast.renderParserErrors(gpa, stderr);
@@ -67,12 +59,19 @@ pub fn main(init: std.process.Init) !void {
         std.process.exit(1);
     }
 
+    if (cli.debug()) {
+        const string = try ast.render(gpa, false);
+        defer gpa.free(string);
+        try stdout.print("{s}\n\n", .{string});
+        try stdout.flush();
+    }
+
     var compiler = try zcript.Compiler.compile(gpa, &ast);
     defer compiler.deinit();
 
     if (cli.debug()) compiler.disassemble(arena, stdout);
 
-    const arr : [zcript.Vm.STACK_SIZE] zcript.Vm.Value = undefined;
+    const arr: [zcript.Vm.STACK_SIZE]zcript.Vm.Value = undefined;
 
     var vm = zcript.Vm{
         .constants = try compiler.constants.toOwnedSlice(gpa),
@@ -80,7 +79,10 @@ pub fn main(init: std.process.Init) !void {
         .chunks = try compiler.chunks.toOwnedSlice(gpa),
         .ip = 0,
         .cur_chunk_slice = undefined,
-        .stack = .{ .top = 0, .arr = arr, },
+        .stack = .{
+            .top = 0,
+            .arr = arr,
+        },
         .writer = stderr,
         .gpa = gpa,
     };
@@ -88,5 +90,3 @@ pub fn main(init: std.process.Init) !void {
 
     try vm.run();
 }
-
-
