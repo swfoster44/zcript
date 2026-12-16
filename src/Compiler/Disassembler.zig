@@ -45,11 +45,12 @@ fn addValue(dis: *Disassembler, val: *Vm.Value) void {
             .string => |s| dis.addChunkString("{s}\n", .{s}),
             .char => |c| {
                 if (c == 0) {
-                    dis.addChunkString("{s}", .{"nill"});
+                    dis.addChunkString("{s}\n", .{"nill"});
                 } else {
-                    dis.addChunkString("{c}", .{c});
+                    dis.addChunkString("{c}\n", .{c});
                 }
-            }
+            },
+            .boolean => |b| dis.addChunkString("{any}", .{b}),
         }
         return;
     }
@@ -64,7 +65,8 @@ fn addValue(dis: *Disassembler, val: *Vm.Value) void {
                 } else {
                     dis.addChunkString("{c:>5}", .{c});
                 }
-        }
+        },
+        .boolean => |b| dis.addChunkString("{any:>5}", .{b}),
     }
 }
 

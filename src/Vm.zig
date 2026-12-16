@@ -237,7 +237,7 @@ fn execute(vm: *Vm) !Result {
             .NILL => try vm.stack.push(Value{.char = 0}),
             
             .NOT => {
-                const value = try vm.stack.pop();
+                var value = try vm.stack.pop();
                 switch (value) {
                     .boolean => try vm.stack.push(Value{.boolean = !value.boolean}),
                     .char => |c| {
@@ -257,14 +257,14 @@ fn execute(vm: *Vm) !Result {
 }
 
 fn isNill(_: Vm, value: *Value) bool {
-    return switch (value) {
+    return switch (value.*) {
         .char => if (value.char == 0) true else false,
         else => false,
     };
 }
 
 fn isBool(_: Vm, value: *Value) bool {
-    return switch (value) {
+    return switch (value.*) {
         .boolean => true,
         else => false,
     };
@@ -294,6 +294,7 @@ fn getTag(_: *Vm, value: *Value) Value.Tag {
         .float => Value.Tag.float,
         .string => Value.Tag.string,
         .char => Value.Tag.string,
+        .boolean => Value.Tag.boolean,
     };
 }
 

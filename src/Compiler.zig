@@ -155,7 +155,7 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
         },
 
         .null_expr => {
-            if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_nill))) {
+            if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_nill).?, text)) {
                 try comp.appendOpCode(.NILL);
             } else {
                 unreachable;
