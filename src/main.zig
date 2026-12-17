@@ -3,6 +3,11 @@ const Io = std.Io;
 
 const zcript = @import("zcript");
 
+const STDERR_SIZE = 1024;
+const STDOUT_SIZE = 1024;
+const READ_SIZE = 10240;
+const READ_REMAINING = 9728;
+
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
 
@@ -11,22 +16,23 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const gpa = init.gpa;
 
+    var stderr_buffer: [STDERR_SIZE]u8 = undefined;
+    var stderr_file_writer = Io.File.stderr().writer(io, &stderr_buffer);
+    const stderr = &stderr_file_writer.interface;
+
+    var stdout_buffer: [STDOUT_SIZE]u8 = undefined;
+    var stdout_file_writer = Io.File.stdout().writer(io, &stdout_buffer);
+    const stdout = &stdout_file_writer.interface;
+
     if (args.len == 1) {
         var repl = zcript.Repl{ .gpa = gpa, .io = io };
         try repl.run();
         return;
     }
 
-    var stderr_buffer: [1024]u8 = undefined;
-    var stderr_file_writer = Io.File.stderr().writer(io, &stderr_buffer);
-    const stderr = &stderr_file_writer.interface;
-
-    var stdout_buffer: [1024]u8 = undefined;
-    var stdout_file_writer = Io.File.stdout().writer(io, &stdout_buffer);
-    const stdout = &stdout_file_writer.interface;
-
     var cli = zcript.Cli.init(gpa, io, stderr);
     defer cli.deinit();
+    errdefer cli.deinit();
 
     if (cli.parse(args) == null) {
         return;
@@ -37,38 +43,40 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
 
-    var file = Io.Dir.cwd().openFile(io, fp, .{}) catch |err| {
-        try cli.stderr.print("zcript: cannot open '{s}': {s}\n", .{ fp, @errorName(err) });
-        try cli.stderr.flush();
-        std.process.exit(1);
-    };
+    var file = try Io.Dir.cwd().openFile(io, fp, .{});
+    defer file.close(io);
     errdefer file.close(io);
 
-    var read_buffer: [10240]u8 = undefined;
+    var read_buffer: [READ_SIZE]u8 = undefined;
     var file_reader = file.reader(io, &read_buffer);
+
     // freed by ast
-    const source = try file_reader.interface.allocRemaining(gpa, .limited(9728));
-    file.close(io);
+    const source = try file_reader.interface.allocRemaining(
+        gpa,
+        .limited(READ_REMAINING),
+    );
 
     var ast = try zcript.Ast.parse(gpa, source);
     defer ast.deinit(gpa);
+    errdefer ast.deinit(gpa);
 
-    //TODO: need to free the above objects before exiting.
     if (ast.errors.len > 0) {
         try ast.renderParserErrors(gpa, stderr);
-        ast.deinit(gpa);
-        std.process.exit(1);
+        return;
     }
 
     if (cli.debug()) {
         const string = try ast.render(gpa, false);
         defer gpa.free(string);
+        errdefer gpa.free(string);
+
         try stdout.print("{s}\n\n", .{string});
         try stdout.flush();
     }
 
     var compiler = try zcript.Compiler.compile(gpa, &ast);
     defer compiler.deinit();
+    errdefer compiler.deinit();
 
     if (cli.debug()) compiler.disassemble(arena, stdout);
 
@@ -79,15 +87,25 @@ pub fn main(init: std.process.Init) !void {
         .code = try compiler.code.toOwnedSlice(gpa),
         .chunks = try compiler.chunks.toOwnedSlice(gpa),
         .ip = 0,
+        //Safety: will be set by run.
         .cur_chunk_slice = undefined,
         .stack = .{
             .top = 0,
             .arr = arr,
         },
-        .writer = stderr,
+        .writer = stdout,
         .gpa = gpa,
     };
     defer vm.deinit();
+    errdefer vm.deinit();
 
-    try vm.run();
+    const result = try vm.run();
+
+    if (result != .ok) {
+        try stderr.print("vm error: {s}\n", .{@tagName(result)});
+        try stderr.flush();
+    } else {
+        try stdout.print("interperter status: {s}\n", .{@tagName(result)});
+        try stdout.flush();
+    }
 }

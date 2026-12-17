@@ -5,7 +5,6 @@ const Token = @import("Token.zig");
 const Ierror = @import("../Ierror.zig");
 const Parser = @This();
 
-
 gpa: Allocator,
 nodes: Ast.NodeList,
 tokens: Ast.TokenList.Slice,
@@ -31,13 +30,13 @@ pub fn addNode(
 
     try parser.nodes.append(parser.gpa, node);
 
-    return @enumFromInt(i);
+    return @fromBackingInt(@intCast(i));
 }
 
 pub fn addExpressionStatement(parser: *Parser, node: Ast.Node.Index) Error!Ast.Node.Index {
     const i = parser.nodes.len;
 
-    const main_token: usize = parser.nodes.items(.main_token)[@intFromEnum(node)];
+    const main_token: usize = parser.nodes.items(.main_token)[@backingInt(node)];
 
     const expr_stmt = Ast.Node{
         .main_token = main_token,
@@ -47,11 +46,11 @@ pub fn addExpressionStatement(parser: *Parser, node: Ast.Node.Index) Error!Ast.N
 
     try parser.nodes.append(parser.gpa, expr_stmt);
 
-    return @enumFromInt(i);
+    return @fromBackingInt(@intCast(i));
 }
 
 pub fn assertToken(parser: *Parser, token_type: Token.Tag) bool {
-    return @intFromEnum(token_type) == @intFromEnum(parser.currentTokenTag());
+    return @backingInt(token_type) == @backingInt(parser.currentTokenTag());
 }
 
 pub fn tokenType(parser: *Parser, token_index: Ast.TokenIndex) Token.Tag {
@@ -80,20 +79,20 @@ pub fn eatToken(parser: *Parser) void {
 }
 
 pub fn addData(parser: *Parser, index: Ast.Node.Index, data: Ast.Node.Data) void {
-    parser.nodes.items(.data)[@intFromEnum(index)] = data;
+    parser.nodes.items(.data)[@backingInt(index)] = data;
 }
 
 pub fn peekTokenError(parser: *Parser, err_tag: Ierror.Object.Tag) Error!void {
     try parser.errors.append(
         parser.gpa,
-        .{ .tag = err_tag, .token = parser.cur_token + 1},
+        .{ .tag = err_tag, .token = parser.cur_token + 1 },
     );
 }
 
 pub fn currentTokenError(parser: *Parser, err_tag: Ierror.Object.Tag) Error!void {
     try parser.errors.append(
         parser.gpa,
-        .{ .tag = err_tag, .token = parser.cur_token},
+        .{ .tag = err_tag, .token = parser.cur_token },
     );
 }
 
@@ -102,12 +101,12 @@ pub fn currentTokenError(parser: *Parser, err_tag: Ierror.Object.Tag) Error!void
 fn addExtra(parser: *Parser, extra: anytype) Error!Ast.ExtraIndex {
     const info = @typeInfo(@TypeOf(extra)).@"struct";
     try parser.extra_data.ensureUnusedCapacity(parser.gpa, info.field_names.len);
-    const result: Ast.ExtraIndex = @enumFromInt(parser.extra_data.items.len);
+    const result: Ast.ExtraIndex = @fromBackingInt(@intCast(parser.extra_data.items.len));
     inline for (info.field_names, info.field_types) |name, ftype| {
         const data: u32 = switch (ftype) {
             Ast.Node.Index,
             Ast.ExtraIndex,
-            => @intFromEnum(@field(extra, name)),
+            => @backingInt(@field(extra, name)),
             else => Error.ParserError, // TODO: change this to a parser error
         };
         parser.extra_data.appendAssumeCapacity(data);
@@ -118,8 +117,8 @@ fn addExtra(parser: *Parser, extra: anytype) Error!Ast.ExtraIndex {
 fn listToSpan(p: *Parser, list: []const Ast.Node.Index) Error!Ast.Node.SubRange {
     try p.extra_data.appendSlice(p.gpa, @ptrCast(list));
     return .{
-        .start = @enumFromInt(p.extra_data.items.len - list.len),
-        .end = @enumFromInt(p.extra_data.items.len),
+        .start = @fromBackingInt(@intCast(p.extra_data.items.len - list.len)),
+        .end = @fromBackingInt(@intCast(p.extra_data.items.len)),
     };
 }
 
@@ -273,12 +272,12 @@ const Precedences = std.enums.directEnumArrayDefault(
 
 fn peekPrecedence(parser: *Parser) Precedence {
     const t = parser.peekTokenTag();
-    return Precedences[@intFromEnum(t)];
+    return Precedences[@backingInt(t)];
 }
 
 fn currentPrecedence(parser: *Parser) Precedence {
     const t = parser.currentTokenTag();
-    return Precedences[@intFromEnum(t)];
+    return Precedences[@backingInt(t)];
 }
 
 pub fn parseExpressionStatement(parser: *Parser) Error!?Ast.Node.Index {
@@ -305,14 +304,14 @@ fn parseExpression(parser: *Parser, precedence: Precedence) Error!?Ast.Node.Inde
 
     // while the precedence on the left is less than the right
     while (!(parser.peekTokenTag() == .semicolon) and
-        (@intFromEnum(precedence) < @intFromEnum(parser.peekPrecedence())))
+        (@backingInt(precedence) < @backingInt(parser.peekPrecedence())))
     {
         // in the loop, prefix becomes lhs of the expr
 
         parser.nextToken();
         const infix = try parser.parseInfixExpression(prefix.?);
 
-        if (infix == null) { 
+        if (infix == null) {
             return null;
         }
 
@@ -336,7 +335,7 @@ fn parsePrefixExpression(parser: *Parser) Error!?Ast.Node.Index {
                 return null;
             }
 
-            parser.nodes.items(.data)[@intFromEnum(expr1)] = Ast.Node.Data{ .node = expr2.? };
+            parser.nodes.items(.data)[@backingInt(expr1)] = Ast.Node.Data{ .node = expr2.? };
 
             break :blk expr1;
         },
@@ -390,7 +389,7 @@ fn parsePrimaryExpression(parser: *Parser) Error!?Ast.Node.Index {
         .keyword_true,
         .keyword_false,
         => try parser.addNode(.bool_expr),
-        
+
         .keyword_nill => try parser.addNode(.null_expr),
         .lparen => try parser.parseGroupedExpression(),
         .keyword_if => try parser.parseIfExpression(),
@@ -400,7 +399,7 @@ fn parsePrimaryExpression(parser: *Parser) Error!?Ast.Node.Index {
     };
 }
 
-pub fn parseGroupedExpression(parser: *Parser) Error!?Ast.Node.Index {
+fn parseGroupedExpression(parser: *Parser) Error!?Ast.Node.Index {
     parser.nextToken(); //token after lparen
     const expr = try parser.parseExpression(.lowest);
 
@@ -419,7 +418,7 @@ pub fn parseGroupedExpression(parser: *Parser) Error!?Ast.Node.Index {
     return expr.?;
 }
 
-pub fn parseBlockStatement(parser: *Parser) Error!Ast.Node.Index {
+fn parseBlockStatement(parser: *Parser) Error!Ast.Node.Index {
     const scratch_top = parser.scratch.items.len;
     defer parser.scratch.shrinkRetainingCapacity(scratch_top);
 
@@ -451,7 +450,7 @@ pub fn parseBlockStatement(parser: *Parser) Error!Ast.Node.Index {
     return block;
 }
 
-pub fn parseIfExpression(parser: *Parser) Error!?Ast.Node.Index {
+fn parseIfExpression(parser: *Parser) Error!?Ast.Node.Index {
 
     //if
     const if_expr = try parser.addNode(.if_expr);
@@ -472,7 +471,6 @@ pub fn parseIfExpression(parser: *Parser) Error!?Ast.Node.Index {
     }
 
     if (!parser.expectedToken(.lbrace)) {
-
         try parser.currentTokenError(.expected_lbrace);
         return null;
     }

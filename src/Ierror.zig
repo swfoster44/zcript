@@ -47,7 +47,7 @@ pub fn errorInfo(ie: *Ierror, object: *Object) Info {
     const position = ie.ast.position(object.token);
 
     var code = ie.ast.source[position.begin_new_line..position.end_new_line];
-    if (std.mem.eql(u8, code, "")) { // when ther is no new lines in source
+    if (std.mem.eql(u8, code, "")) { // when there is no new lines in source
         code = ie.ast.source;
     }
 
@@ -67,7 +67,7 @@ pub fn compilerErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
     const info = ie.errorInfo(error_obj);
 
     const start = switch (error_obj.tag) {
-        .type_mismatch => "type mismatch", 
+        .type_mismatch => "type mismatch",
         .invalid_expression => "invalid expression",
         .ident_not_found => "identifier not found",
         .ident_exists => "identifier has already been declared",
@@ -77,21 +77,21 @@ pub fn compilerErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
 
     switch (error_obj.tag) {
         .ident_exists,
-        .ident_not_found, => {
+        .ident_not_found,
+        => {
             return ie.gpa.print(
-                "{s} '{s}' line: {d} column: {d}\n  {s}", 
-                .{start, info.found, info.position.line, info.position.column, info.code},
+                "{s} '{s}' line: {d} column: {d}\n  {s}",
+                .{ start, info.found, info.position.line, info.position.column, info.code },
             );
         },
 
         else => {
             return ie.gpa.print(
-                "{s} found: '{s}' line: {d} column: {d}\n  {s}", 
-                .{start, info.found, info.position.line, info.position.column, info.code},
+                "{s} found: '{s}' line: {d} column: {d}\n  {s}",
+                .{ start, info.found, info.position.line, info.position.column, info.code },
             );
-        }
+        },
     }
-    
 }
 
 pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
@@ -112,23 +112,22 @@ pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
         .expected_infix => "infix",
 
         .unknown => {
-            return ie.gpa.print(
-                "unknown error found {s}", 
-                .{""}
-            );
+            return ie.gpa.print("unknown error found {s}", .{""});
         },
 
         else => return ie.gpa.print("not a parser error: {s}\n", .{@tagName(error_obj.tag)}),
     };
 
-    const fmt = 
-    \\expected: '{s}' found: '{s}' line: {d} column: {d}
-    \\  {s}
+    const fmt =
+        \\expected: '{s}' found: '{s}' line: {d} column: {d}
+        \\  {s}
     ;
 
-    return ie.gpa.print(
-        fmt, 
-        .{expected, info.found, info.position.line, info.position.column, info.code,}
-    );
-
+    return ie.gpa.print(fmt, .{
+        expected,
+        info.found,
+        info.position.line,
+        info.position.column,
+        info.code,
+    });
 }
