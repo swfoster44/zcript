@@ -78,6 +78,11 @@ pub fn main(init: std.process.Init) !void {
     defer compiler.deinit();
     errdefer compiler.deinit();
 
+    if (compiler.ierror != null) {
+        try compiler.renderCompilerErrors(stderr);
+        return;
+    }
+
     if (cli.debug()) compiler.disassemble(arena, stdout);
 
     const arr: [zcript.Vm.STACK_SIZE]zcript.Vm.Value = undefined;

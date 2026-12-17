@@ -73,17 +73,20 @@ fn newChunk(comp: *Compiler) void {
     };
 }
 
+// used to append opcodes to code
 fn appendOpCode(comp: *Compiler, opc: Vm.OpCode) Error!void {
     const int: u8 = @backingInt(opc);
     try comp.code.append(comp.gpa, int);
     try comp.chunk.code_range.increase();
 }
 
+// used append constant indexes to code
 fn appendCode(comp: *Compiler, item: Vm.BitSize) Error!void {
     try comp.code.append(comp.gpa, item);
     try comp.chunk.code_range.increase();
 }
 
+// appends values to constants
 fn appendConstant(comp: *Compiler, value: Vm.Value) Error!Vm.Range.ByteIndex {
     try comp.constants.append(comp.gpa, value);
     const index = comp.chunk.constants_range.cntr;
@@ -100,6 +103,11 @@ fn appendOpCodeValue(comp: *Compiler, opc: Vm.OpCode, value: Vm.Value) Error!voi
 fn appendValue(comp: *Compiler, value: Vm.Value) Error!void {
     const index = try comp.appendConstant(value);
     try comp.appendCode(@backingInt(index));
+}
+
+fn errorObject(comp: *Compiler, node: Ast.Node.Index, err: Ierror.Object.Tag) void {
+    const token = comp.ast.nodeTokenIndex(node);
+    comp.ierror = Ierror.Object{ .tag = err, .token = token };
 }
 
 fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
@@ -146,7 +154,6 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             } else if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_false).?, text)) {
                 try comp.appendOpCode(.FALSE);
             } else {
-                //TODO: replace these with errors
                 unreachable;
             }
         },
@@ -193,11 +200,6 @@ fn evalInfixExpr(comp: *Compiler, node: Ast.Node.Index) !void {
 
     try comp.evalNodes(left);
     try comp.evalNodes(right);
-}
-
-fn errorObject(comp: *Compiler, node: Ast.Node.Index, err: Ierror.Object.Tag) void {
-    const token = comp.ast.nodeTokenIndex(node);
-    comp.ierror = Ierror.Object{ .tag = err, .token = token };
 }
 
 fn evalProgram(comp: *Compiler, node: Ast.Node.Index) Error!void {
@@ -250,6 +252,19 @@ pub fn disassemble2(comp: *Compiler, arena: Allocator) []u8 {
     const string = dis.disassemble(&slice);
 
     return string;
+}
+
+pub fn renderCompilerErrors(comp: *Compiler, stderr: *Io.Writer) !void {
+    if (comp.ierror == null) return;
+
+    var ie = Ierror{ .ast = comp.ast, .gpa = comp.gpa };
+
+    const string = try ie.compilerErrorString(&comp.ierror.?);
+    defer comp.gpa.free(string);
+    errdefer comp.gpa.free(string);
+
+    try stderr.print("{s}\n", .{string});
+    try stderr.flush();
 }
 
 test {
