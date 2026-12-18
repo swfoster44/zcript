@@ -34,9 +34,9 @@ pub fn main(init: std.process.Init) !void {
     defer cli.deinit();
     errdefer cli.deinit();
 
-    if (cli.parse(args) == null) {
-        return;
-    }
+    try cli.parse(args);
+
+    if (cli.tokens.len == 0) return;
 
     const fp = cli.filePath();
     if (std.mem.eql(u8, fp, "")) {
@@ -83,9 +83,9 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
 
-    if (cli.debug()) compiler.disassemble(arena, stdout);
+    if (cli.debug()) try compiler.disassemble(arena, stdout);
 
-    const arr: [zcript.Vm.STACK_SIZE]zcript.Vm.Value = undefined;
+    //const arr: [zcript.Vm.STACK_SIZE]zcript.Vm.Value = undefined;
 
     var vm = zcript.Vm{
         .constants = try compiler.constants.toOwnedSlice(gpa),
@@ -94,12 +94,10 @@ pub fn main(init: std.process.Init) !void {
         .ip = 0,
         //Safety: will be set by run.
         .cur_chunk_slice = undefined,
-        .stack = .{
-            .top = 0,
-            .arr = arr,
-        },
+        .stack = try zcript.Vm.Stack.initCapacity(gpa, zcript.Vm.STACK_SIZE),
         .writer = stdout,
         .gpa = gpa,
+        .trace_execution = cli.trace(),
     };
     defer vm.deinit();
     errdefer vm.deinit();

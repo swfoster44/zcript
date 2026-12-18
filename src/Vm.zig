@@ -10,6 +10,7 @@ constants: Constants.Slice,
 code: Code.Slice,
 writer: *Io.Writer,
 gpa: Allocator,
+trace_execution: bool,
 
 const Vm = @This();
 
@@ -89,35 +90,7 @@ pub const Range = struct {
     }
 };
 
-pub const Stack = struct {
-    arr: [STACK_SIZE]Value,
-    top: usize,
-
-    const Error = error{
-        Empty,
-        Full,
-    };
-
-    fn pop(stack: *Stack) Stack.Error!Value {
-        if (stack.top == 0) return Stack.Error.Empty;
-
-        stack.top -= 1;
-        const value = stack.arr[stack.top];
-        //Safety: clearing values on the  stack, don't access the array past 'top'
-        stack.arr[stack.top] = undefined;
-        return value;
-    }
-
-    fn push(stack: *Stack, value: Value) Stack.Error!void {
-        if (stack.top == stack.arr.len) return Stack.Error.Full;
-        stack.arr[stack.top] = value;
-        stack.top += 1;
-    }
-
-    fn reset(stack: *Stack) void {
-        stack.top = 0;
-    }
-};
+pub const Stack = std.ArrayList(Value);
 
 pub const OpCode = enum(BitSize) {
     RETURN,
@@ -134,6 +107,9 @@ pub const OpCode = enum(BitSize) {
     SUBTRACT,
     MULTIPLY,
     DIVIDE,
+    EQUAL,
+    GREATER,
+    LESS,
 };
 
 const Result = enum(u2) {
@@ -147,6 +123,7 @@ const Error = enum {
     NotABinaryOperator,
     NotABoolean,
     NotFalsifiable,
+    StackEmpty,
 };
 
 fn runtimeError(vm: *Vm, err: Error) !Result {
@@ -155,6 +132,7 @@ fn runtimeError(vm: *Vm, err: Error) !Result {
         .NotABinaryOperator => "Invalid binary operation.",
         .NotABoolean => "Value is not a boolean",
         .NotFalsifiable => "Value is not falsifiable",
+        .StackEmpty => "stack is empty",
     };
 
     try vm.writer.print("{s}\n", .{msg});
@@ -166,6 +144,7 @@ pub fn deinit(vm: *Vm) void {
     vm.gpa.free(vm.constants);
     vm.gpa.free(vm.code);
     vm.gpa.free(vm.chunks);
+    vm.stack.deinit(vm.gpa);
 }
 
 fn setChunkSlice(vm: *Vm, chunk: *Chunk) void {
@@ -195,14 +174,48 @@ pub fn run(vm: *Vm) !Result {
     return Result.ok;
 }
 
+fn printValue(vm: Vm, value: *Value) !void {
+    switch (value.*) {
+        .boolean => try vm.writer.print("{any}", .{value.boolean}),
+        .char => try vm.writer.print("{c}", .{value.char}),
+        .float => try vm.writer.print("{d:.2}", .{value.float}),
+        .int => try vm.writer.print("{d}", .{value.int}),
+        .string => try vm.writer.print("{s}", .{value.string}),
+    }
+
+    try vm.writer.flush();
+}
+
 fn execute(vm: *Vm) !Result {
     while (true) {
         const instruction = vm.readInstruction();
 
+        if (vm.trace_execution) {
+            try vm.writer.print("== Stack Trace ==\n", .{});
+            try vm.writer.flush();
+
+            for (vm.stack.items) |value| {
+                try vm.writer.print("[", .{});
+                try vm.writer.flush();
+
+                var v = value;
+                try vm.printValue(&v);
+
+                try vm.writer.print("]", .{});
+                try vm.writer.flush();
+            }
+
+            try vm.writer.print("\n", .{});
+            try vm.writer.flush();
+        }
+
         switch (instruction) {
             .RETURN => return Result.ok,
-            .CONSTANT => try vm.stack.push(vm.readConstant()),
+            .CONSTANT => vm.stack.appendAssumeCapacity(vm.readConstant()),
 
+            .EQUAL,
+            .GREATER,
+            .LESS,
             .ADD,
             .SUBTRACT,
             .MULTIPLY,
@@ -212,37 +225,45 @@ fn execute(vm: *Vm) !Result {
                 if (result != .ok) return result;
             },
 
-            .FALSE => try vm.stack.push(Value{ .boolean = false }),
-            .TRUE => try vm.stack.push(Value{ .boolean = true }),
+            .FALSE => vm.stack.appendAssumeCapacity(Value{ .boolean = false }),
+            .TRUE => vm.stack.appendAssumeCapacity(Value{ .boolean = true }),
 
             .ASSIGN => {},
 
             .IDENT => {},
 
             .NEGATE => {
-                const value = try vm.stack.pop();
+                //const value = try vm.stack.pop();
 
-                switch (value) {
-                    .int => try vm.stack.push(Value{ .int = -value.int }),
-                    .float => try vm.stack.push(Value{ .float = -value.float }),
-                    else => return try vm.runtimeError(.NotANumber),
+                if (vm.stack.pop()) |value| {
+                    switch (value) {
+                        .int => vm.stack.appendAssumeCapacity(Value{ .int = -value.int }),
+                        .float => vm.stack.appendAssumeCapacity(Value{ .float = -value.float }),
+                        else => return try vm.runtimeError(.NotANumber),
+                    }
+                } else {
+                    return vm.runtimeError(Error.StackEmpty);
                 }
             },
 
-            .NILL => try vm.stack.push(Value{ .char = 0 }),
+            .NILL => vm.stack.appendAssumeCapacity(Value{ .char = 0 }),
 
             .NOT => {
-                var value = try vm.stack.pop();
-                switch (value) {
-                    .boolean => try vm.stack.push(Value{ .boolean = !value.boolean }),
-                    .char => |c| {
-                        if (vm.isNill(&value)) {
-                            try vm.stack.push(Value{ .char = c });
-                        }
+                if (vm.stack.pop()) |value| {
+                    switch (value) {
+                        .boolean => vm.stack.appendAssumeCapacity(Value{ .boolean = !value.boolean }),
+                        .char => |c| {
+                            var v = value;
+                            if (vm.isNill(&v)) {
+                                vm.stack.appendAssumeCapacity(Value{ .char = c });
+                            }
 
-                        return try vm.runtimeError(.NotFalsifiable);
-                    },
-                    else => return try vm.runtimeError(.NotABoolean),
+                            return try vm.runtimeError(.NotFalsifiable);
+                        },
+                        else => return try vm.runtimeError(.NotABoolean),
+                    }
+                } else {
+                    return try vm.runtimeError(Error.StackEmpty);
                 }
             },
 
@@ -292,69 +313,30 @@ fn getTag(_: *Vm, value: *Value) Value.Tag {
     };
 }
 
+fn toFloat(_: *Vm, value: *Value) Float {
+    return switch (value.*) {
+        .int => @floatFromInt(value.int),
+        .float => value.float,
+        else => unreachable,
+    };
+}
+
 fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
-    var first = try vm.stack.pop();
-    var second = try vm.stack.pop();
+    var first = if (vm.stack.pop()) |value| value else return try vm.runtimeError(.StackEmpty);
+    var second = if (vm.stack.pop()) |value| value else return try vm.runtimeError(.StackEmpty);
 
-    const second_tag = vm.getTag(&second);
+    const first_float = vm.toFloat(&first);
+    const second_float = vm.toFloat(&second);
 
-    switch (vm.getTag(&first)) {
-        .int => |t| {
-            if (t == second_tag) {
-                // int op int
-
-                switch (operator) {
-                    .ADD => try vm.stack.push(Value{ .int = first.int + second.int }),
-                    .SUBTRACT => try vm.stack.push(Value{ .int = first.int - second.int }),
-                    .MULTIPLY => try vm.stack.push(Value{ .int = first.int * second.int }),
-                    .DIVIDE => try vm.stack.push(Value{ .int = @divFloor(first.int, second.int) }),
-                    else => return try vm.runtimeError(.NotABinaryOperator),
-                }
-            } else if (second == .float) {
-                // int op float
-
-                const result: Float = @floatFromInt(first.int);
-
-                switch (operator) {
-                    .ADD => try vm.stack.push(Value{ .float = result + second.float }),
-                    .SUBTRACT => try vm.stack.push(Value{ .float = result - second.float }),
-                    .MULTIPLY => try vm.stack.push(Value{ .float = result * second.float }),
-                    .DIVIDE => try vm.stack.push(Value{ .float = result / second.float }),
-                    else => return try vm.runtimeError(.NotABinaryOperator),
-                }
-            } else {
-                return try vm.runtimeError(.NotANumber);
-            }
-        },
-
-        .float => |t| {
-            if (t == second_tag) {
-                //float op float
-
-                switch (operator) {
-                    .ADD => try vm.stack.push(Value{ .float = first.float + second.float }),
-                    .SUBTRACT => try vm.stack.push(Value{ .float = first.float - second.float }),
-                    .MULTIPLY => try vm.stack.push(Value{ .float = first.float * second.float }),
-                    .DIVIDE => try vm.stack.push(Value{ .float = first.float / second.float }),
-                    else => return try vm.runtimeError(.NotABinaryOperator),
-                }
-            } else if (second_tag == .int) {
-                //float op int
-
-                const result: Float = @floatFromInt(second.int);
-
-                switch (operator) {
-                    .ADD => try vm.stack.push(Value{ .float = first.float + result }),
-                    .SUBTRACT => try vm.stack.push(Value{ .float = first.float - result }),
-                    .MULTIPLY => try vm.stack.push(Value{ .float = first.float * result }),
-                    .DIVIDE => try vm.stack.push(Value{ .float = first.float / result }),
-                    else => return try vm.runtimeError(.NotABinaryOperator),
-                }
-            } else {
-                return try vm.runtimeError(.NotANumber);
-            }
-        },
-        else => return try vm.runtimeError(.NotANumber),
+    switch (operator) {
+        .ADD => vm.stack.appendAssumeCapacity(Value{ .float = first_float + second_float }),
+        .SUBTRACT => vm.stack.appendAssumeCapacity(Value{ .float = first_float - second_float }),
+        .MULTIPLY => vm.stack.appendAssumeCapacity(Value{ .float = first_float * second_float }),
+        .DIVIDE => vm.stack.appendAssumeCapacity(Value{ .float = first_float / second_float }),
+        .EQUAL => vm.stack.appendAssumeCapacity(Value{ .boolean = first_float == second_float }),
+        .LESS => vm.stack.appendAssumeCapacity(Value{ .boolean = first_float < second_float }),
+        .GREATER => vm.stack.appendAssumeCapacity(Value{ .boolean = first_float > second_float }),
+        else => return try vm.runtimeError(.NotABinaryOperator),
     }
 
     return Result.ok;

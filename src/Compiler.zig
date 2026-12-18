@@ -195,6 +195,9 @@ fn evalInfixExpr(comp: *Compiler, node: Ast.Node.Index) !void {
         .minus => try comp.appendOpCode(.SUBTRACT),
         .asterix => try comp.appendOpCode(.MULTIPLY),
         .slash => try comp.appendOpCode(.DIVIDE),
+        .equal => try comp.appendOpCode(.EQUAL),
+        .less_than => try comp.appendOpCode(.LESS),
+        .greater_than => try comp.appendOpCode(.GREATER),
         else => unreachable,
     }
 
@@ -217,29 +220,19 @@ fn evalProgram(comp: *Compiler, node: Ast.Node.Index) Error!void {
     }
 }
 
-pub fn disassemble(comp: *Compiler, arena: Allocator, writer: *Io.Writer) void {
+pub fn disassemble(comp: *Compiler, arena: Allocator, writer: *Io.Writer) !void {
     var dis = Disassembler.init(arena, comp);
 
-    writer.print("== Debug ==\n", .{}) catch {
-        std.debug.panic("print failed", .{});
-    };
-
-    writer.flush() catch {
-        std.debug.panic("flush failed", .{});
-    };
+    try writer.print("== Debug ==\n", .{});
+    try writer.flush();
 
     for (comp.chunks.items) |chunk| {
         var ch: Vm.Chunk = chunk;
         var slice = comp.chunkSlice(&ch);
         const string = dis.disassemble(&slice);
 
-        writer.print("{s}", .{string}) catch {
-            std.debug.panic("print failed", .{});
-        };
-
-        writer.flush() catch {
-            std.debug.panic("flush failed", .{});
-        };
+        try writer.print("{s}", .{string});
+        try writer.flush();
     }
 }
 
