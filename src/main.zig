@@ -85,7 +85,8 @@ pub fn main(init: std.process.Init) !void {
 
     if (cli.debug()) try compiler.disassemble(arena, stdout);
 
-    //const arr: [zcript.Vm.STACK_SIZE]zcript.Vm.Value = undefined;
+    var globals = zcript.Vm.Globals.init(gpa);
+    try globals.ensureTotalCapacity(zcript.Vm.MAX_GLOBALS);
 
     var vm = zcript.Vm{
         .constants = try compiler.constants.toOwnedSlice(gpa),
@@ -98,6 +99,7 @@ pub fn main(init: std.process.Init) !void {
         .writer = stdout,
         .gpa = gpa,
         .trace_execution = cli.trace(),
+        .globals = globals,
     };
     defer vm.deinit();
     errdefer vm.deinit();

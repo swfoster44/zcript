@@ -11,6 +11,7 @@ code: Code.Slice,
 writer: *Io.Writer,
 gpa: Allocator,
 trace_execution: bool,
+globals: Globals,
 
 const Vm = @This();
 
@@ -18,6 +19,7 @@ pub const BitSize = u8;
 pub const IndexSize = usize;
 const MAX_LENGTH = 256;
 pub const STACK_SIZE = 512;
+pub const MAX_GLOBALS = 10;
 
 pub const Float = f64;
 pub const Int = i64;
@@ -91,6 +93,7 @@ pub const Range = struct {
 };
 
 pub const Stack = std.ArrayList(Value);
+pub const Globals = std.StringHashMap(Value);
 
 pub const OpCode = enum(BitSize) {
     RETURN,
@@ -145,6 +148,7 @@ pub fn deinit(vm: *Vm) void {
     vm.gpa.free(vm.code);
     vm.gpa.free(vm.chunks);
     vm.stack.deinit(vm.gpa);
+    vm.globals.deinit();
 }
 
 fn setChunkSlice(vm: *Vm, chunk: *Chunk) void {
@@ -209,7 +213,7 @@ fn execute(vm: *Vm) !Result {
             try vm.writer.flush();
         }
 
-        switch (instruction) {
+        sw: switch (instruction) {
             .RETURN => return Result.ok,
             .CONSTANT => vm.stack.appendAssumeCapacity(vm.readConstant()),
 
@@ -228,13 +232,11 @@ fn execute(vm: *Vm) !Result {
             .FALSE => vm.stack.appendAssumeCapacity(Value{ .boolean = false }),
             .TRUE => vm.stack.appendAssumeCapacity(Value{ .boolean = true }),
 
-            .ASSIGN => {},
+            .ASSIGN => continue :sw vm.readInstruction(),
 
-            .IDENT => {},
+            .IDENT => vm.stack.appendAssumeCapacity(vm.readConstant()),
 
             .NEGATE => {
-                //const value = try vm.stack.pop();
-
                 if (vm.stack.pop()) |value| {
                     switch (value) {
                         .int => vm.stack.appendAssumeCapacity(Value{ .int = -value.int }),
@@ -298,7 +300,8 @@ fn readInstruction(vm: *Vm) OpCode {
 }
 
 fn readConstant(vm: *Vm) Value {
-    const constant = vm.cur_chunk_slice.constants[vm.ip];
+    const constant_index = vm.cur_chunk_slice.code[vm.ip];
+    const constant = vm.cur_chunk_slice.constants[constant_index];
     vm.ip += 1;
     return constant;
 }
