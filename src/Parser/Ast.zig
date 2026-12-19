@@ -187,6 +187,7 @@ pub const Node = struct {
         if_expr,
         func_lit_expr,
         call_expr,
+        print_statement,
 
         none,
     };

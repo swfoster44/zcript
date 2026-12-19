@@ -24,6 +24,7 @@ pub const Object = struct {
         expected_lbrace,
         expected_rbrace,
         expected_expression,
+        expected_print,
         unknown,
         not_prefix_operator,
         //infix_operator,
@@ -80,14 +81,14 @@ pub fn compilerErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
         .ident_not_found,
         => {
             return ie.gpa.print(
-                "{s} '{s}' line: {d} column: {d}\n  {s}",
+                "compiler: {s} '{s}' line: {d} column: {d}\n  {s}",
                 .{ start, info.found, info.position.line, info.position.column, info.code },
             );
         },
 
         else => {
             return ie.gpa.print(
-                "{s} found: '{s}' line: {d} column: {d}\n  {s}",
+                "compiler: {s} found: '{s}' line: {d} column: {d}\n  {s}",
                 .{ start, info.found, info.position.line, info.position.column, info.code },
             );
         },
@@ -110,16 +111,17 @@ pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
         .expected_assign => "assignment operator",
         .expected_prefix => "prefix",
         .expected_infix => "infix",
+        .expected_print => "print statement",
 
         .unknown => {
-            return ie.gpa.print("unknown error found {s}", .{""});
+            return ie.gpa.print("parser: unknown error found {s}", .{""});
         },
 
-        else => return ie.gpa.print("not a parser error: {s}\n", .{@tagName(error_obj.tag)}),
+        else => return ie.gpa.print("parser: not a parser error: {s}\n", .{@tagName(error_obj.tag)}),
     };
 
     const fmt =
-        \\expected: '{s}' found: '{s}' line: {d} column: {d}
+        \\parser expected: '{s}' found: '{s}' line: {d} column: {d}
         \\  {s}
     ;
 

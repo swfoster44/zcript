@@ -27,6 +27,7 @@ pub fn statements(render: *Render, index: Ast.Node.Index) Allocator.Error!void {
     switch (render.ast.nodeTag(index)) {
         .let_statement => try render.letStatement(index),
         .return_statement => try render.returnStatement(index),
+        .print_statement => try render.printStatement(index),
         .expr_statement => {
             const data = render.ast.nodeData(index);
             try render.expressions(data.node);
@@ -208,6 +209,18 @@ pub fn returnStatement(render: *Render, index: Ast.Node.Index) Allocator.Error!v
 
     const data: Ast.Node.Data = render.ast.nodeData(index);
     try render.statements(data.node);
+
+    try render.append(";");
+}
+
+pub fn printStatement(render: *Render, index: Ast.Node.Index) Allocator.Error!void {
+    const keyword = render.ast.nodeTokenLiteral(index);
+    try render.append(keyword);
+
+    try render.appendChar(' ');
+
+    const data: Ast.Node.Data = render.ast.nodeData(index);
+    try render.expressions(data.node);
 
     try render.append(";");
 }

@@ -1,4 +1,3 @@
-
 const Token = @This();
 
 tag: Tag,
@@ -46,6 +45,7 @@ pub const Tag = enum(u32) {
     keyword_else,
     keyword_return,
     keyword_nill,
+    keyword_print,
 };
 
 pub fn lexeme(tag: Tag) ?[]const u8 {
@@ -85,5 +85,6 @@ pub fn lexeme(tag: Tag) ?[]const u8 {
         .keyword_else => "else",
         .keyword_return => "return",
         .keyword_nill => "nill",
+        .keyword_print => "print",
     };
 }

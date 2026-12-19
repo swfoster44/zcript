@@ -228,6 +228,7 @@ fn keyWords(lexer: *Lexer, start: usize) ?Token.Tag {
         'l' => lexer.checkKeyWord(.keyword_let, start + 1, "et"),
         't' => lexer.checkKeyWord(.keyword_true, start + 1, "rue"),
         'r' => lexer.checkKeyWord(.keyword_return, start + 1, "eturn"),
+        'p' => lexer.checkKeyWord(.keyword_print, start + 1, "rint"),
 
         else => null,
     };
@@ -257,6 +258,7 @@ test {
         \\return
         \\==
         \\!=
+        \\print
     ;
 
     const Expect = struct {
@@ -285,6 +287,7 @@ test {
         Expect{ .string = "return", .type = .keyword_return },
         Expect{ .string = "==", .type = .equal },
         Expect{ .string = "!=", .type = .not_equal },
+        Expect{ .string = "print", .type = .keyword_print },
     };
 
     var lexer = Lexer.init(source);

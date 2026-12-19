@@ -96,13 +96,13 @@ pub const Stack = std.ArrayList(Value);
 pub const Globals = std.StringHashMap(Value);
 
 pub const OpCode = enum(BitSize) {
+    PRINT,
     RETURN,
     CONSTANT, // param
     IDENT,
     ASSIGN,
     TRUE,
     FALSE,
-    NUMBER_VAL,
     NOT,
     NEGATE,
     NILL,
@@ -205,7 +205,7 @@ fn execute(vm: *Vm) !Result {
                 var v = value;
                 try vm.printValue(&v);
 
-                try vm.writer.print("]", .{});
+                try vm.writer.print("]\n", .{});
                 try vm.writer.flush();
             }
 
@@ -213,7 +213,7 @@ fn execute(vm: *Vm) !Result {
             try vm.writer.flush();
         }
 
-        sw: switch (instruction) {
+        switch (instruction) {
             .RETURN => return Result.ok,
             .CONSTANT => vm.stack.appendAssumeCapacity(vm.readConstant()),
 
@@ -232,7 +232,7 @@ fn execute(vm: *Vm) !Result {
             .FALSE => vm.stack.appendAssumeCapacity(Value{ .boolean = false }),
             .TRUE => vm.stack.appendAssumeCapacity(Value{ .boolean = true }),
 
-            .ASSIGN => continue :sw vm.readInstruction(),
+            .ASSIGN => {},
 
             .IDENT => vm.stack.appendAssumeCapacity(vm.readConstant()),
 
@@ -269,7 +269,7 @@ fn execute(vm: *Vm) !Result {
                 }
             },
 
-            .NUMBER_VAL => {},
+            .PRINT => {},
         }
     }
 }
@@ -304,16 +304,6 @@ fn readConstant(vm: *Vm) Value {
     const constant = vm.cur_chunk_slice.constants[constant_index];
     vm.ip += 1;
     return constant;
-}
-
-fn getTag(_: *Vm, value: *Value) Value.Tag {
-    return switch (value.*) {
-        .int => Value.Tag.int,
-        .float => Value.Tag.float,
-        .string => Value.Tag.string,
-        .char => Value.Tag.string,
-        .boolean => Value.Tag.boolean,
-    };
 }
 
 fn toFloat(_: *Vm, value: *Value) Float {

@@ -233,10 +233,40 @@ pub fn parseReturnStatement(parser: *Parser) Error!?Ast.Node.Index {
     return stmt;
 }
 
+pub fn parsePrintStatement(parser: *Parser) Error!?Ast.Node.Index {
+    if (!parser.assertToken(.keyword_print)) {
+        try parser.currentTokenError(.expected_print);
+        return null;
+    }
+
+    const stmt = try parser.addNode(.print_statement);
+
+    parser.nextToken();
+
+    const expr = try parser.parseExpression(.lowest);
+    if (expr == null) {
+        try parser.currentTokenError(.expected_expression);
+        return null;
+    }
+
+    if (!parser.expectedToken(.semicolon)) {
+        try parser.peekTokenError(.expected_semicolon);
+        return null;
+    }
+
+    parser.nextToken(); // discard semicolon
+
+    const data = Ast.Node.Data{ .node = expr.? };
+    parser.addData(stmt, data);
+
+    return stmt;
+}
+
 pub fn parseStatement(parser: *Parser) Error!?Ast.Node.Index {
     switch (parser.currentTokenTag()) {
         .keyword_let => return try parser.parseLetStatement(),
         .keyword_return => return try parser.parseReturnStatement(),
+        .keyword_print => return try parser.parsePrintStatement(),
         else => return parser.parseExpressionStatement(),
     }
 }

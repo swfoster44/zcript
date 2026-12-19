@@ -15,7 +15,6 @@ const Disassembler = @This();
 const Offset = usize;
 
 pub fn init(arena: Allocator, compiler: *Compiler) Disassembler {
-
     return .{
         .compiler = compiler,
         .offset = 0,
@@ -23,7 +22,6 @@ pub fn init(arena: Allocator, compiler: *Compiler) Disassembler {
         .arena = arena,
         .chunk_string = .empty,
     };
-
 }
 
 fn addChunkString(dis: *Disassembler, comptime fmt: []const u8, args: anytype) void {
@@ -37,7 +35,6 @@ fn addChunkString(dis: *Disassembler, comptime fmt: []const u8, args: anytype) v
 }
 
 fn addValue(dis: *Disassembler, val: *Vm.Value) void {
-    
     if (builtin.is_test) {
         switch (val.*) {
             .int => |i| dis.addChunkString("{d}\n", .{i}),
@@ -60,11 +57,11 @@ fn addValue(dis: *Disassembler, val: *Vm.Value) void {
         .float => |f| dis.addChunkString("{d:>5.2}\n", .{f}),
         .string => |s| dis.addChunkString("{s:>5}\n", .{s}),
         .char => |c| {
-                if (c == 0) {
-                    dis.addChunkString("{s:>5}", .{"nill"});
-                } else {
-                    dis.addChunkString("{c:>5}", .{c});
-                }
+            if (c == 0) {
+                dis.addChunkString("{s:>5}", .{"nill"});
+            } else {
+                dis.addChunkString("{c:>5}", .{c});
+            }
         },
         .boolean => |b| dis.addChunkString("{any:>5}", .{b}),
     }
@@ -76,7 +73,7 @@ fn addInstruction(dis: *Disassembler, opcode: Vm.OpCode) void {
         return;
     }
 
-    dis.addChunkString("{d:0>4} {s:<15}\n", .{ dis.offset, @tagName(opcode)});
+    dis.addChunkString("{d:0>4} {s:<15}\n", .{ dis.offset, @tagName(opcode) });
 }
 
 fn addInstructionValue(dis: *Disassembler, opcode: Vm.OpCode, val: *Vm.Value) void {
@@ -85,7 +82,7 @@ fn addInstructionValue(dis: *Disassembler, opcode: Vm.OpCode, val: *Vm.Value) vo
     if (builtin.is_test) {
         dis.addChunkString("{s}\n", .{@tagName(opcode)});
     } else {
-        dis.addChunkString("{d:0>4} {s:<15}", .{dis.offset - 1, @tagName(opcode)});
+        dis.addChunkString("{d:0>4} {s:<15}", .{ dis.offset - 1, @tagName(opcode) });
     }
 
     dis.addValue(val);
@@ -101,10 +98,9 @@ pub fn disassemble(dis: *Disassembler, chunk_slice: *Vm.ChunkSlice) []u8 {
 }
 
 fn disassembleChunk(dis: *Disassembler) void {
-    
     sw: switch (dis.instruction()) {
         .RETURN => |name| dis.addInstruction(name),
-        
+
         .ASSIGN => |name| {
             dis.addInstruction(name);
             continue :sw dis.instruction();
@@ -118,10 +114,14 @@ fn disassembleChunk(dis: *Disassembler) void {
 
         .CONSTANT => |name| {
             var val = dis.value();
-            dis.addInstructionValue(name, &val); 
+            dis.addInstructionValue(name, &val);
             continue :sw dis.instruction();
         },
 
+        .PRINT,
+        .EQUAL,
+        .GREATER,
+        .LESS,
         .ADD,
         .SUBTRACT,
         .MULTIPLY,
@@ -135,13 +135,11 @@ fn disassembleChunk(dis: *Disassembler) void {
             dis.addInstruction(opcode);
             continue :sw dis.instruction();
         },
-
-        else => {},
     }
 
     dis.offset = 0;
 
-    if (! builtin.is_test) dis.addChunkString("\n", .{});
+    if (!builtin.is_test) dis.addChunkString("\n", .{});
 }
 
 fn value(dis: *Disassembler) Vm.Value {
@@ -156,6 +154,3 @@ fn instruction(dis: *Disassembler) Vm.OpCode {
     dis.offset += 1;
     return instr;
 }
-
-
-

@@ -141,6 +141,13 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             try comp.evalNodes(expr);
         },
 
+        .print_statement => {
+            try comp.appendOpCode(.PRINT);
+            const node_data = comp.ast.nodeData(node);
+
+            try comp.evalNodes(node_data.node);
+        },
+
         .ident_expr => {
 
             //TODO: Check against keywords

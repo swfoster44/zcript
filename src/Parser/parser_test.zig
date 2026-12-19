@@ -18,6 +18,8 @@ test "return statement" {
     //try testParse("return (x + 1);");
 }
 
+test "print statement" {}
+
 test "prefix expressions" {
     try testParse("-8");
     try testParse("!true");
@@ -63,9 +65,8 @@ test "function call" {
 }
 
 test "errors" {
-
     try testParseError(
-        "if {x > y) {x}\nelse {y}\n", 
+        "if {x > y) {x}\nelse {y}\n",
         "expected: 'left parenthesis' found: '{' line: 1 column: 4\n  if {x > y) {x}",
     );
 
@@ -74,10 +75,10 @@ test "errors" {
         "expected: 'right parenthesis' found: '}' line: 1 column: 10\n  if (x > y} {x}",
     );
 
-//    try testParseError(
-//        "if (x > y) (x}\nelse {y}\n",
-//        "expected: 'left brace' found: '(' line: 1 column: 12\n  if (x > y} {x}",
-//    );
+    //    try testParseError(
+    //        "if (x > y) (x}\nelse {y}\n",
+    //        "expected: 'left brace' found: '(' line: 1 column: 12\n  if (x > y} {x}",
+    //    );
 }
 
 fn testParseError(source: []const u8, expected: []const u8) !void {
@@ -85,8 +86,7 @@ fn testParseError(source: []const u8, expected: []const u8) !void {
     var ast = try Ast.parse(gpa, source);
     defer ast.deinit(gpa);
 
-    
-    var ierror = Ierror{.ast = &ast, .gpa = gpa};
+    var ierror = Ierror{ .ast = &ast, .gpa = gpa };
 
     testing.expectEqual(1, ast.errors.len) catch |err| {
         for (ast.errors) |value| {
@@ -95,10 +95,10 @@ fn testParseError(source: []const u8, expected: []const u8) !void {
             testing.failPrint("------------------------------------------\n", .{});
             testing.failPrint("{s}\n", .{string});
             testing.failPrint("------------------------------------------\n", .{});
-            
+
             defer gpa.free(string);
         }
-        
+
         return err;
     };
 
@@ -115,15 +115,18 @@ fn testParseError(source: []const u8, expected: []const u8) !void {
 }
 
 fn testParsePrecedence(source: []const u8, expected: []const u8) !void {
-   try testParserAll(source, expected, true); 
+    try testParserAll(source, expected, true);
 }
 
 fn testParse(source: []const u8) !void {
     try testParserAll(source, "", false);
 }
 
-
-fn testParserAll(source: []const u8, expected: []const u8, precedence: bool,) !void {
+fn testParserAll(
+    source: []const u8,
+    expected: []const u8,
+    precedence: bool,
+) !void {
     var buffer: [64]u8 = undefined;
     const stderr = try io.lockStderr(&buffer, null);
     defer io.unlockStderr();
@@ -132,7 +135,6 @@ fn testParserAll(source: []const u8, expected: []const u8, precedence: bool,) !v
     const gpa = testing.allocator;
     var ast = try Ast.parse(gpa, source);
     defer ast.deinit(gpa);
-
 
     testing.expectEqual(0, ast.errors.len) catch |err| {
         try ast.renderParserErrors(gpa, writer);
