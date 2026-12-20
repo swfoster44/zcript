@@ -98,47 +98,44 @@ pub fn disassemble(dis: *Disassembler, chunk_slice: *Vm.ChunkSlice) []u8 {
 }
 
 fn disassembleChunk(dis: *Disassembler) void {
-    sw: switch (dis.instruction()) {
-        .RETURN => |name| dis.addInstruction(name),
+    while (dis.offset != dis.cur_chunk_slice.code.len) {
+        switch (dis.instruction()) {
+            .RETURN => |name| dis.addInstruction(name),
 
-        .ASSIGN => |name| {
-            dis.addInstruction(name);
-            continue :sw dis.instruction();
-        },
+            .ASSIGN => |name| {
+                dis.addInstruction(name);
+            },
 
-        .IDENT => |name| {
-            var ident = dis.value();
-            dis.addInstructionValue(name, &ident);
-            continue :sw dis.instruction();
-        },
+            .IDENT => |name| {
+                var ident = dis.value();
+                dis.addInstructionValue(name, &ident);
+            },
 
-        .CONSTANT => |name| {
-            var val = dis.value();
-            dis.addInstructionValue(name, &val);
-            continue :sw dis.instruction();
-        },
+            .CONSTANT => |name| {
+                var val = dis.value();
+                dis.addInstructionValue(name, &val);
+            },
 
-        .PRINT,
-        .EQUAL,
-        .GREATER,
-        .LESS,
-        .ADD,
-        .SUBTRACT,
-        .MULTIPLY,
-        .DIVIDE,
-        .NEGATE,
-        .NILL,
-        .NOT,
-        .TRUE,
-        .FALSE,
-        => |opcode| {
-            dis.addInstruction(opcode);
-            continue :sw dis.instruction();
-        },
+            .PRINT,
+            .EQUAL,
+            .GREATER,
+            .LESS,
+            .ADD,
+            .SUBTRACT,
+            .MULTIPLY,
+            .DIVIDE,
+            .NEGATE,
+            .NILL,
+            .NOT,
+            .TRUE,
+            .FALSE,
+            => |opcode| {
+                dis.addInstruction(opcode);
+            },
+        }
     }
 
     dis.offset = 0;
-
     if (!builtin.is_test) dis.addChunkString("\n", .{});
 }
 

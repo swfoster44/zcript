@@ -18,8 +18,6 @@ test "return statement" {
     //try testParse("return (x + 1);");
 }
 
-test "print statement" {}
-
 test "prefix expressions" {
     try testParse("-8");
     try testParse("!true");
@@ -67,12 +65,12 @@ test "function call" {
 test "errors" {
     try testParseError(
         "if {x > y) {x}\nelse {y}\n",
-        "expected: 'left parenthesis' found: '{' line: 1 column: 4\n  if {x > y) {x}",
+        "parser expected: 'left parenthesis' found: '{' line: 1 column: 4\n  if {x > y) {x}",
     );
 
     try testParseError(
         "if (x > y} {x}\nelse {y}\n",
-        "expected: 'right parenthesis' found: '}' line: 1 column: 10\n  if (x > y} {x}",
+        "parser expected: 'right parenthesis' found: '}' line: 1 column: 10\n  if (x > y} {x}",
     );
 
     //    try testParseError(

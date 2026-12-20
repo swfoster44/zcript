@@ -93,7 +93,7 @@ pub const Range = struct {
 };
 
 pub const Stack = std.ArrayList(Value);
-pub const Globals = std.StringHashMap(Value);
+pub const Globals = std.StringHashMap(Value); //equivalent to asm registers
 
 pub const OpCode = enum(BitSize) {
     PRINT,
@@ -127,6 +127,7 @@ const Error = enum {
     NotABoolean,
     NotFalsifiable,
     StackEmpty,
+    NotIdentifier,
 };
 
 fn runtimeError(vm: *Vm, err: Error) !Result {
@@ -135,6 +136,7 @@ fn runtimeError(vm: *Vm, err: Error) !Result {
         .NotABinaryOperator => "Invalid binary operation.",
         .NotABoolean => "Value is not a boolean",
         .NotFalsifiable => "Value is not falsifiable",
+        .NotIdentifier => "value is not a identifier",
         .StackEmpty => "stack is empty",
     };
 
@@ -186,8 +188,6 @@ fn printValue(vm: Vm, value: *Value) !void {
         .int => try vm.writer.print("{d}", .{value.int}),
         .string => try vm.writer.print("{s}", .{value.string}),
     }
-
-    try vm.writer.flush();
 }
 
 fn execute(vm: *Vm) !Result {
@@ -200,12 +200,12 @@ fn execute(vm: *Vm) !Result {
 
             for (vm.stack.items) |value| {
                 try vm.writer.print("[", .{});
-                try vm.writer.flush();
 
                 var v = value;
                 try vm.printValue(&v);
 
                 try vm.writer.print("]\n", .{});
+
                 try vm.writer.flush();
             }
 
@@ -232,7 +232,18 @@ fn execute(vm: *Vm) !Result {
             .FALSE => vm.stack.appendAssumeCapacity(Value{ .boolean = false }),
             .TRUE => vm.stack.appendAssumeCapacity(Value{ .boolean = true }),
 
-            .ASSIGN => {},
+            .ASSIGN => {
+                if (vm.stack.pop()) |ident| {
+                    if (vm.stack.pop()) |value| {
+                        const ident_string = ident.string;
+                        vm.globals.putAssumeCapacity(ident_string, value);
+                    } else {
+                        return vm.runtimeError(Error.StackEmpty);
+                    }
+                } else {
+                    return vm.runtimeError(Error.StackEmpty);
+                }
+            },
 
             .IDENT => vm.stack.appendAssumeCapacity(vm.readConstant()),
 
@@ -269,7 +280,14 @@ fn execute(vm: *Vm) !Result {
                 }
             },
 
-            .PRINT => {},
+            .PRINT => {
+                if (vm.stack.pop()) |value| {
+                    var v = value;
+                    try vm.printValue(&v);
+                } else {
+                    return try vm.runtimeError(Error.StackEmpty);
+                }
+            },
         }
     }
 }

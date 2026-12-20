@@ -12,6 +12,8 @@ pub const Object = struct {
     token: Ast.TokenIndex,
 
     pub const Tag = enum(u32) {
+
+        // parser
         expected_let_keyword,
         expected_return_keyword,
         expected_identifier,
@@ -27,7 +29,8 @@ pub const Object = struct {
         expected_print,
         unknown,
         not_prefix_operator,
-        //infix_operator,
+
+        //compiler
         not_integer,
         not_boolean,
         type_mismatch,
