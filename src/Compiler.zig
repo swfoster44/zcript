@@ -122,7 +122,7 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
 
         .int_expr => {
             const int = std.fmt.parseInt(Vm.Int, text, 10) catch {
-                comp.errorObject(node, .not_integer);
+                comp.errorObject(node, .NotInteger);
                 return;
             };
 
@@ -197,7 +197,7 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
 
         .infix_expr => try comp.evalInfixExpr(node),
 
-        else => comp.errorObject(node, .unknown_expression_statement),
+        else => comp.errorObject(node, .UnknownExpressionStatement),
     }
 }
 

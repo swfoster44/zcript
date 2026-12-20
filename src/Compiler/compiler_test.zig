@@ -6,11 +6,11 @@ const Ast = @import("../Parser/Ast.zig");
 
 test "let_statement" {
     const expected1 =
-        \\ASSIGN
-        \\IDENT
-        \\x
         \\CONSTANT
         \\1
+        \\IDENT
+        \\x
+        \\ASSIGN
         \\RETURN
     ;
 

@@ -1,6 +1,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
+const Ast = @import("Parser/Ast.zig");
+const Ierror = @import("Ierror.zig");
 
 ip: usize,
 stack: Stack,
@@ -12,6 +14,7 @@ writer: *Io.Writer,
 gpa: Allocator,
 trace_execution: bool,
 globals: Globals,
+ast: *Ast,
 
 const Vm = @This();
 

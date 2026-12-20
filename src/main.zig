@@ -100,6 +100,7 @@ pub fn main(init: std.process.Init) !void {
         .gpa = gpa,
         .trace_execution = cli.trace(),
         .globals = globals,
+        .ast = &ast,
     };
     defer vm.deinit();
     errdefer vm.deinit();

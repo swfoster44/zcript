@@ -162,14 +162,14 @@ pub fn parseRoot(parser: *Parser) !void {
 
 pub fn parseLetStatement(parser: *Parser) Error!?Ast.Node.Index {
     if (!parser.assertToken(.keyword_let)) {
-        try parser.currentTokenError(.expected_let_keyword);
+        try parser.currentTokenError(.ExpectedLetKeyword);
         return null;
     }
 
     const stmt = try parser.addNode(.let_statement);
 
     if (!parser.expectedToken(.ident)) {
-        try parser.peekTokenError(.expected_identifier);
+        try parser.peekTokenError(.ExpectedIdentifier);
         return null;
     }
 
@@ -178,7 +178,7 @@ pub fn parseLetStatement(parser: *Parser) Error!?Ast.Node.Index {
     const ident = try parser.addNode(.ident_expr);
 
     if (!parser.expectedToken(.assign)) {
-        try parser.peekTokenError(.expected_assign);
+        try parser.peekTokenError(.ExpectedAssign);
         return null;
     }
 
@@ -187,12 +187,12 @@ pub fn parseLetStatement(parser: *Parser) Error!?Ast.Node.Index {
 
     const expr = try parser.parseExpression(.lowest);
     if (expr == null) {
-        try parser.currentTokenError(.expected_expression);
+        try parser.currentTokenError(.ExpectedExpression);
         return null;
     }
 
     if (!parser.expectedToken(.semicolon)) {
-        try parser.peekTokenError(.expected_semicolon);
+        try parser.peekTokenError(.ExpectedSemicolon);
         return null;
     }
 
@@ -206,7 +206,7 @@ pub fn parseLetStatement(parser: *Parser) Error!?Ast.Node.Index {
 
 pub fn parseReturnStatement(parser: *Parser) Error!?Ast.Node.Index {
     if (!parser.assertToken(.keyword_return)) {
-        try parser.currentTokenError(.expected_return_keyword);
+        try parser.currentTokenError(.ExpectedReturnKeyword);
         return null;
     }
 
@@ -216,12 +216,12 @@ pub fn parseReturnStatement(parser: *Parser) Error!?Ast.Node.Index {
 
     const expr = try parser.parseExpression(.lowest);
     if (expr == null) {
-        try parser.currentTokenError(.expected_expression);
+        try parser.currentTokenError(.ExpectedExpression);
         return null;
     }
 
     if (!parser.expectedToken(.semicolon)) {
-        try parser.peekTokenError(.expected_semicolon);
+        try parser.peekTokenError(.ExpectedSemicolon);
         return null;
     }
 
@@ -235,7 +235,7 @@ pub fn parseReturnStatement(parser: *Parser) Error!?Ast.Node.Index {
 
 pub fn parsePrintStatement(parser: *Parser) Error!?Ast.Node.Index {
     if (!parser.assertToken(.keyword_print)) {
-        try parser.currentTokenError(.expected_print);
+        try parser.currentTokenError(.ExpectedPrint);
         return null;
     }
 
@@ -245,12 +245,12 @@ pub fn parsePrintStatement(parser: *Parser) Error!?Ast.Node.Index {
 
     const expr = try parser.parseExpression(.lowest);
     if (expr == null) {
-        try parser.currentTokenError(.expected_expression);
+        try parser.currentTokenError(.ExpectedExpression);
         return null;
     }
 
     if (!parser.expectedToken(.semicolon)) {
-        try parser.peekTokenError(.expected_semicolon);
+        try parser.peekTokenError(.ExpectedSemicolon);
         return null;
     }
 
@@ -361,7 +361,7 @@ fn parsePrefixExpression(parser: *Parser) Error!?Ast.Node.Index {
 
             const expr2 = try parser.parseExpression(.prefix);
             if (expr2 == null) {
-                try parser.currentTokenError(.expected_expression);
+                try parser.currentTokenError(.ExpectedExpression);
                 return null;
             }
 
@@ -405,7 +405,7 @@ fn parseInfixExpression(parser: *Parser, left_index: Ast.Node.Index) Error!?Ast.
         .lparen => return parser.parseCallExpression(left_index),
 
         else => {
-            try parser.currentTokenError(.expected_infix);
+            try parser.currentTokenError(.ExpectedInfix);
             return null;
         },
     }
@@ -434,12 +434,12 @@ fn parseGroupedExpression(parser: *Parser) Error!?Ast.Node.Index {
     const expr = try parser.parseExpression(.lowest);
 
     if (expr == null) {
-        try parser.currentTokenError(.expected_expression);
+        try parser.currentTokenError(.ExpectedExpression);
         return null;
     }
 
     if (!parser.expectedToken(.rparen)) {
-        try parser.peekTokenError(.expected_rparen);
+        try parser.peekTokenError(.ExpectedRparen);
         return null;
     }
 
@@ -487,7 +487,7 @@ fn parseIfExpression(parser: *Parser) Error!?Ast.Node.Index {
 
     //(
     if (!parser.expectedToken(.lparen)) {
-        try parser.peekTokenError(.expected_lparen);
+        try parser.peekTokenError(.ExpectedLparen);
         return null;
     }
 
@@ -501,7 +501,7 @@ fn parseIfExpression(parser: *Parser) Error!?Ast.Node.Index {
     }
 
     if (!parser.expectedToken(.lbrace)) {
-        try parser.currentTokenError(.expected_lbrace);
+        try parser.currentTokenError(.ExpectedLbrace);
         return null;
     }
 
@@ -511,7 +511,7 @@ fn parseIfExpression(parser: *Parser) Error!?Ast.Node.Index {
     const then_expr = try parser.parseBlockStatement();
 
     if (parser.currentTokenTag() != .rbrace) {
-        try parser.currentTokenError(.expected_rbrace);
+        try parser.currentTokenError(.ExpectedRbrace);
         return null;
     }
 
@@ -542,7 +542,7 @@ fn parseFunctionLiteral(parser: *Parser) Error!?Ast.Node.Index {
     const lit_expr = try parser.addNode(.func_lit_expr);
 
     if (!parser.expectedToken(.lparen)) {
-        try parser.peekTokenError(.expected_lparen);
+        try parser.peekTokenError(.ExpectedLparen);
         return null;
     }
 
@@ -556,7 +556,7 @@ fn parseFunctionLiteral(parser: *Parser) Error!?Ast.Node.Index {
 
         const index = try parser.parseExpressionStatement();
         if (index == null) {
-            try parser.currentTokenError(.expected_expression);
+            try parser.currentTokenError(.ExpectedExpression);
             return null;
         }
 
@@ -570,7 +570,7 @@ fn parseFunctionLiteral(parser: *Parser) Error!?Ast.Node.Index {
     const func_params = try parser.addExtra(sub_range);
 
     if (!parser.expectedToken(.lbrace)) {
-        try parser.currentTokenError(.expected_lbrace);
+        try parser.currentTokenError(.ExpectedLbrace);
         return null;
     }
 
@@ -580,7 +580,7 @@ fn parseFunctionLiteral(parser: *Parser) Error!?Ast.Node.Index {
     const func_body = try parser.parseBlockStatement();
 
     if (parser.currentTokenTag() != .rbrace) {
-        try parser.currentTokenError(.expected_rbrace);
+        try parser.currentTokenError(.ExpectedRbrace);
         return null;
     }
 
@@ -606,7 +606,7 @@ fn parseCallExpression(parser: *Parser, left_index: Ast.Node.Index) Error!?Ast.N
         const arg = try parser.parseExpression(.lowest);
 
         if (arg == null) {
-            try parser.currentTokenError(.expected_expression);
+            try parser.currentTokenError(.ExpectedExpression);
             return null;
         }
 

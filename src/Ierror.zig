@@ -14,30 +14,38 @@ pub const Object = struct {
     pub const Tag = enum(u32) {
 
         // parser
-        expected_let_keyword,
-        expected_return_keyword,
-        expected_identifier,
-        expected_assign,
-        expected_prefix,
-        expected_infix,
-        expected_semicolon,
-        expected_lparen,
-        expected_rparen,
-        expected_lbrace,
-        expected_rbrace,
-        expected_expression,
-        expected_print,
-        unknown,
-        not_prefix_operator,
+        ExpectedLetKeyword,
+        ExpectedReturnKeyword,
+        ExpectedIdentifier,
+        ExpectedAssign,
+        ExpectedPrefix,
+        ExpectedInfix,
+        ExpectedSemicolon,
+        ExpectedLparen,
+        ExpectedRparen,
+        ExpectedLbrace,
+        ExpectedRbrace,
+        ExpectedExpression,
+        ExpectedPrint,
+        Unknown,
+        NotPrefixOperator,
 
         //compiler
-        not_integer,
-        not_boolean,
-        type_mismatch,
-        invalid_expression,
-        ident_not_found,
-        ident_exists,
-        unknown_expression_statement,
+        NotInteger,
+        NotBoolean,
+        TypeMismatch,
+        InvalidExpression,
+        IdentNotFound,
+        IdentExists,
+        UnknownExpressionStatement,
+
+        //VM
+        NotANumber,
+        NotABinaryOperator,
+        NotABoolean,
+        NotFalsifiable,
+        StackEmpty,
+        NotIdentifier,
     };
 };
 
@@ -66,22 +74,61 @@ pub fn errorInfo(ie: *Ierror, object: *Object) Info {
     };
 }
 
+pub fn virtualMachineErrorString(ie: *Ierror, error_obj: *Object) []u8 {
+    const info = ie.errorInfo(error_obj);
+
+    const msg = switch (error_obj.tag) {
+        .NotNumber => "Operand must be a number.",
+        .NotBinaryOperator => "Invalid binary operation.",
+        .NotBoolean => "Value is not a boolean",
+        .NotFalsifiable => "Value is not falsifiable",
+        .NotIdentifier => "value is not a identifier",
+        .StackEmpty => "stack is empty",
+        else => "unknown error",
+    };
+
+    switch (error_obj.tag) {
+        .NotNumber,
+        .NotIdentifier,
+        .NotBoolean,
+        .NotFalsifiable,
+        .NotBinaryOperator,
+        => {
+            return ie.gpa.print(
+                "vm: {s} '{s}' line: {d} column: {d}\n  {s}",
+                .{ msg, info.found, info.position.line, info.position.column, info.code },
+            );
+        },
+
+        .StackEmpty => {
+            return ie.gpa.print("vm: {s}\n", .{msg});
+        },
+
+        else => {
+            return ie.gpa.print(
+                "vm: {s} found: '{s}' line: {d} column: {d}\n  {s}",
+                .{ msg, info.found, info.position.line, info.position.column, info.code },
+            );
+        },
+    }
+}
+
 // caller owns string
 pub fn compilerErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
     const info = ie.errorInfo(error_obj);
 
     const start = switch (error_obj.tag) {
-        .type_mismatch => "type mismatch",
-        .invalid_expression => "invalid expression",
-        .ident_not_found => "identifier not found",
-        .ident_exists => "identifier has already been declared",
-        .unknown_expression_statement => "unknown expression and/or statement",
+        .TypeMismatch => "type mismatch",
+        .InvalidExpression => "invalid expression",
+        .IdentNotFound => "identifier not found",
+        .IdentExists => "identifier has already been declared",
+        .UnknownExpressionStatement => "unknown expression and/or statement",
         else => "fuck",
     };
 
     switch (error_obj.tag) {
-        .ident_exists,
-        .ident_not_found,
+        .IdentExists,
+        .IdentNotFound,
         => {
             return ie.gpa.print(
                 "compiler: {s} '{s}' line: {d} column: {d}\n  {s}",
@@ -102,21 +149,21 @@ pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
     const info = ie.errorInfo(error_obj);
 
     const expected = switch (error_obj.tag) {
-        .expected_rbrace => "right brace",
-        .expected_lbrace => "left brace",
-        .expected_expression => "expression",
-        .expected_rparen => "right parenthesis",
-        .expected_lparen => "left parenthesis",
-        .expected_return_keyword => "return keyword",
-        .expected_let_keyword => "let keyword",
-        .expected_semicolon => "semicolon",
-        .expected_identifier => "identifier",
-        .expected_assign => "assignment operator",
-        .expected_prefix => "prefix",
-        .expected_infix => "infix",
-        .expected_print => "print statement",
+        .ExpectedRbrace => "right brace",
+        .ExpectedLbrace => "left brace",
+        .ExpectedExpression => "expression",
+        .ExpectedRparen => "right parenthesis",
+        .ExpectedLparen => "left parenthesis",
+        .ExpectedReturnKeyword => "return keyword",
+        .ExpectedLetKeyword => "let keyword",
+        .ExpectedSemicolon => "semicolon",
+        .ExpectedIdentifier => "identifier",
+        .ExpectedAssign => "assignment operator",
+        .ExpectedPrefix => "prefix",
+        .ExpectedInfix => "infix",
+        .ExpectedPrint => "print statement",
 
-        .unknown => {
+        .Unknown => {
             return ie.gpa.print("parser: unknown error found {s}", .{""});
         },
 
