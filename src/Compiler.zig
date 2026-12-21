@@ -139,16 +139,6 @@ fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             try comp.appendOpCodeValue(.IDENT, .{ .string = ident });
 
             try comp.appendOpCode(.ASSIGN);
-
-            //            try comp.appendOpCode(.ASSIGN);
-            //
-            //            const node_data = comp.ast.nodeData(node);
-            //
-            //            const ident = comp.ast.nodeTokenLiteral(node_data.node_node.@"0");
-            //            try comp.appendOpCodeValue(.IDENT, .{ .string = ident });
-            //
-            //            const expr = node_data.node_node.@"1";
-            //            try comp.evalNodes(expr);
         },
 
         .print_statement => {

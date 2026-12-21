@@ -4,6 +4,8 @@ const Token = @import("Token.zig");
 source: []const u8,
 position: usize,
 read_position: usize,
+line: usize,
+column: usize,
 cur_char: u8,
 
 const Lexer = @This();
@@ -15,6 +17,8 @@ pub fn init(source: []const u8) Lexer {
         .read_position = 0,
         //safety: this will be set by the call to l.readChar();
         .cur_char = undefined,
+        .column = 0,
+        .line = 1,
     };
 
     l.readChar();
@@ -29,6 +33,7 @@ fn readChar(lexer: *Lexer) void {
         lexer.cur_char = lexer.source[lexer.read_position];
     }
 
+    lexer.column += 1;
     lexer.position = lexer.read_position;
     lexer.read_position += 1;
 }
@@ -40,6 +45,7 @@ fn peek(lexer: *Lexer) u8 {
 }
 
 fn backup(lexer: *Lexer) void {
+    lexer.column -= 1;
     lexer.position -= 1;
     lexer.read_position -= 1;
 }
@@ -48,8 +54,10 @@ fn createToken(lexer: Lexer, t: Token.Tag, start: usize) Token {
     return Token{
         .tag = t,
         .location = .{
-            .start = start,
-            .end = lexer.read_position,
+            .offset = start,
+            .line = lexer.line,
+            //.column = lexer.read_position,
+            .column = lexer.read_position - start,
         },
     };
 }
@@ -62,7 +70,12 @@ pub fn nextToken(lexer: *Lexer) Token {
         '\t',
         '\r',
         ' ',
-        => {
+        => |wsp| {
+            if (wsp == '\n') {
+                lexer.line += 1;
+                lexer.column = 0;
+            }
+
             lexer.readChar();
             start = lexer.position;
 
@@ -296,7 +309,7 @@ test {
 
     while (i < expected.len) {
         const token = lexer.nextToken();
-        const literal = lexer.source[token.location.start..token.location.end];
+        const literal = lexer.source[token.location.offset..(token.location.offset + token.location.column)];
         try testing.expectEqualStrings(expected[i].string, literal);
         try testing.expectEqual(expected[i].type, token.tag);
 

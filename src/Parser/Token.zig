@@ -4,8 +4,9 @@ tag: Tag,
 location: Location,
 
 pub const Location = struct {
-    start: usize,
-    end: usize,
+    offset: usize,
+    line: usize,
+    column: usize,
 };
 
 pub const Tag = enum(u32) {
