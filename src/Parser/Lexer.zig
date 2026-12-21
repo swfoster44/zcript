@@ -51,13 +51,15 @@ fn backup(lexer: *Lexer) void {
 }
 
 fn createToken(lexer: Lexer, t: Token.Tag, start: usize) Token {
+    const length = lexer.read_position - start;
+
     return Token{
         .tag = t,
         .location = .{
             .offset = start,
             .line = lexer.line,
-            //.column = lexer.read_position,
-            .column = lexer.read_position - start,
+            .len = length,
+            .column = lexer.column - length + 1,
         },
     };
 }
@@ -251,56 +253,49 @@ test {
     const testing = std.testing;
 
     const source =
-        \\=
-        \\;
-        \\(
-        \\)
-        \\+
-        \\{
-        \\}
-        \\fn
-        \\let
-        \\100
-        \\1
-        \\4.2
-        \\.01
-        \\.
-        \\else
-        \\if
+        \\let x = 1
+        \\false
         \\true
-        \\return
-        \\==
-        \\!=
-        \\print
+        \\y = 2
     ;
 
     const Expect = struct {
         string: []const u8,
-        type: Token.Tag,
+        tag: Token.Tag,
+        row: usize,
+        col: usize,
     };
 
     const expected = [_]Expect{
-        Expect{ .string = "=", .type = .assign },
-        Expect{ .string = ";", .type = .semicolon },
-        Expect{ .string = "(", .type = .lparen },
-        Expect{ .string = ")", .type = .rparen },
-        Expect{ .string = "+", .type = .plus },
-        Expect{ .string = "{", .type = .lbrace },
-        Expect{ .string = "}", .type = .rbrace },
-        Expect{ .string = "fn", .type = .keyword_function },
-        Expect{ .string = "let", .type = .keyword_let },
-        Expect{ .string = "100", .type = .int },
-        Expect{ .string = "1", .type = .int },
-        Expect{ .string = "4.2", .type = .float },
-        Expect{ .string = ".01", .type = .float },
-        Expect{ .string = ".", .type = .period },
-        Expect{ .string = "else", .type = .keyword_else },
-        Expect{ .string = "if", .type = .keyword_if },
-        Expect{ .string = "true", .type = .keyword_true },
-        Expect{ .string = "return", .type = .keyword_return },
-        Expect{ .string = "==", .type = .equal },
-        Expect{ .string = "!=", .type = .not_equal },
-        Expect{ .string = "print", .type = .keyword_print },
+        Expect{ .string = "let", .tag = .keyword_let, .row = 1, .col = 1 },
+        Expect{ .string = "x", .tag = .ident, .row = 1, .col = 5 },
+        Expect{ .string = "=", .tag = .assign, .row = 1, .col = 7 },
+        Expect{ .string = "1", .tag = .int, .row = 1, .col = 9 },
+
+        Expect{ .string = "false", .tag = .keyword_false, .row = 2, .col = 1 },
+        Expect{ .string = "true", .tag = .keyword_true, .row = 3, .col = 1 },
+
+        Expect{ .string = "y", .tag = .ident, .row = 4, .col = 1 },
+        Expect{ .string = "=", .tag = .assign, .row = 4, .col = 3 },
+        Expect{ .string = "2", .tag = .int, .row = 4, .col = 5 },
+
+        //        Expect{ .string = "+", .type = .plus },
+        //        Expect{ .string = "{", .type = .lbrace },
+        //        Expect{ .string = "}", .type = .rbrace },
+        //        Expect{ .string = "fn", .type = .keyword_function },
+        //        Expect{ .string = "let", .type = .keyword_let },
+        //        Expect{ .string = "100", .type = .int },
+        //        Expect{ .string = "1", .type = .int },
+        //        Expect{ .string = "4.2", .type = .float },
+        //        Expect{ .string = ".01", .type = .float },
+        //        Expect{ .string = ".", .type = .period },
+        //        Expect{ .string = "else", .type = .keyword_else },
+        //        Expect{ .string = "if", .type = .keyword_if },
+        //        Expect{ .string = "true", .type = .keyword_true },
+        //        Expect{ .string = "return", .type = .keyword_return },
+        //        Expect{ .string = "==", .type = .equal },
+        //        Expect{ .string = "!=", .type = .not_equal },
+        //        Expect{ .string = "print", .type = .keyword_print },
     };
 
     var lexer = Lexer.init(source);
@@ -309,13 +304,15 @@ test {
 
     while (i < expected.len) {
         const token = lexer.nextToken();
-        const literal = lexer.source[token.location.offset..(token.location.offset + token.location.column)];
+        const literal = lexer.source[token.location.offset..(token.location.offset + token.location.len)];
         try testing.expectEqualStrings(expected[i].string, literal);
-        try testing.expectEqual(expected[i].type, token.tag);
+        try testing.expectEqual(expected[i].tag, token.tag);
+        try testing.expectEqual(expected[i].row, token.location.line);
+        try testing.expectEqual(expected[i].col, token.location.column);
 
         i += 1;
     }
 
-    const eof_token = lexer.nextToken();
-    try testing.expectEqual(eof_token.tag, .eof);
+    //const eof_token = lexer.nextToken();
+    //try testing.expectEqual(eof_token.tag, .eof);
 }

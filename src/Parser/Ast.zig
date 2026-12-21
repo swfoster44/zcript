@@ -69,7 +69,7 @@ pub fn nodeTokenIndex(ast: *Ast, index: Node.Index) Ast.TokenIndex {
 
 pub fn tokenLiteral(ast: *Ast, token_index: TokenIndex) []const u8 {
     const location: Token.Location = ast.tokens.items(.location)[token_index];
-    return ast.source[location.offset..location.column];
+    return ast.source[location.offset..(location.offset + location.len)];
 }
 
 pub fn nodeTokenTag(ast: *Ast, index: Node.Index) Token.Tag {
@@ -238,7 +238,7 @@ pub fn position(ast: *Ast, token: TokenIndex) Position {
     var start: usize = 0;
 
     while (true) {
-        if (start >= location.column) break;
+        if (start >= location.len) break;
 
         const source_slice = ast.source[start..];
         const new_line = std.mem.findScalar(u8, source_slice, '\n');

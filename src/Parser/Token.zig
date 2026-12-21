@@ -6,6 +6,7 @@ location: Location,
 pub const Location = struct {
     offset: usize,
     line: usize,
+    len: usize,
     column: usize,
 };
 
