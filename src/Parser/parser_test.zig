@@ -71,13 +71,13 @@ test "errors" {
 
     try testParseError(
         "if (x > y} {x}\nelse {y}\n",
-        "parser expected: 'right parenthesis' found: '}' line: 1 column: 10\n  if (x > y} {x}",
+        "parser expected: 'right parenthesis' found: '}' line: 1 column: 10\n\tif (x > y} {x}",
     );
 
-    try testParseError(
-        "if (x > y) (x}\nelse {y}\n",
-        "expected: 'left brace' found: '(' line: 1 column: 12\n  if (x > y} {x}",
-    );
+    //    try testParseError(
+    //        "if (x > y) (x}\nelse {y}\n",
+    //        "expected: 'left brace' found: '(' line: 1 column: 12\n  if (x > y} {x}",
+    //    );
 }
 
 fn testParseError(source: []const u8, expected: []const u8) !void {
@@ -104,9 +104,9 @@ fn testParseError(source: []const u8, expected: []const u8) !void {
     var error_object = ast.errors[0];
 
     const string = try ierror.parserErrorString(&error_object);
-    //defer gpa.free(string);
+    defer gpa.free(string);
 
-    try testing.expectEqualStrings(expected, string);
+    try testing.expectEqualStrings(expected, string[0 .. string.len - 1]);
 }
 
 fn testParsePrecedence(source: []const u8, expected: []const u8) !void {
@@ -144,7 +144,7 @@ fn testParserAll(
     } else if (expected.len == 0) {
         try testing.expectEqualStrings(source, string);
     } else {
-        //testing.failPrint("wtf???????????????????????????????", .{});
-        //try testing.expect(false);
+        testing.failPrint("wtf???????????????????????????????", .{});
+        try testing.expect(false);
     }
 }

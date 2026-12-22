@@ -148,7 +148,7 @@ pub fn compilerErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
     }
 }
 
-pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]const u8 {
+pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
     const info = ie.errorInfo(error_obj);
 
     const expected = switch (error_obj.tag) {
@@ -175,14 +175,11 @@ pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]const u8 {
 
     const fmt = "parser expected: '{s}' found: '{s}' line: {d} column: {d}\n\t{s}";
 
-    const untrimmed_string = try ie.gpa.print(fmt, .{
+    return try ie.gpa.print(fmt, .{
         expected,
         info.found,
         info.line,
         info.column,
         info.code,
     });
-
-    defer ie.gpa.free(untrimmed_string);
-    return std.mem.trimEnd(u8, untrimmed_string, "\n");
 }
