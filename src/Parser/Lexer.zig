@@ -44,6 +44,7 @@ fn peek(lexer: *Lexer) u8 {
     return lexer.source[lexer.read_position];
 }
 
+//TODO: Account for lines
 fn backup(lexer: *Lexer) void {
     lexer.column -= 1;
     lexer.position -= 1;
@@ -257,27 +258,41 @@ test {
         \\false
         \\true
         \\y = 2
+        \\if {x > y) {x}
+        \\)
     ;
 
     const Expect = struct {
         string: []const u8,
         tag: Token.Tag,
-        row: usize,
+        line: usize,
         col: usize,
     };
 
     const expected = [_]Expect{
-        Expect{ .string = "let", .tag = .keyword_let, .row = 1, .col = 1 },
-        Expect{ .string = "x", .tag = .ident, .row = 1, .col = 5 },
-        Expect{ .string = "=", .tag = .assign, .row = 1, .col = 7 },
-        Expect{ .string = "1", .tag = .int, .row = 1, .col = 9 },
+        Expect{ .string = "let", .tag = .keyword_let, .line = 1, .col = 1 },
+        Expect{ .string = "x", .tag = .ident, .line = 1, .col = 5 },
+        Expect{ .string = "=", .tag = .assign, .line = 1, .col = 7 },
+        Expect{ .string = "1", .tag = .int, .line = 1, .col = 9 },
 
-        Expect{ .string = "false", .tag = .keyword_false, .row = 2, .col = 1 },
-        Expect{ .string = "true", .tag = .keyword_true, .row = 3, .col = 1 },
+        Expect{ .string = "false", .tag = .keyword_false, .line = 2, .col = 1 },
+        Expect{ .string = "true", .tag = .keyword_true, .line = 3, .col = 1 },
 
-        Expect{ .string = "y", .tag = .ident, .row = 4, .col = 1 },
-        Expect{ .string = "=", .tag = .assign, .row = 4, .col = 3 },
-        Expect{ .string = "2", .tag = .int, .row = 4, .col = 5 },
+        Expect{ .string = "y", .tag = .ident, .line = 4, .col = 1 },
+        Expect{ .string = "=", .tag = .assign, .line = 4, .col = 3 },
+        Expect{ .string = "2", .tag = .int, .line = 4, .col = 5 },
+
+        Expect{ .string = "if", .tag = .keyword_if, .line = 5, .col = 1 },
+        Expect{ .string = "{", .tag = .lbrace, .line = 5, .col = 4 },
+        Expect{ .string = "x", .tag = .ident, .line = 5, .col = 5 },
+        Expect{ .string = ">", .tag = .greater_than, .line = 5, .col = 7 },
+        Expect{ .string = "y", .tag = .ident, .line = 5, .col = 9 },
+        Expect{ .string = ")", .tag = .rparen, .line = 5, .col = 10 },
+        Expect{ .string = "{", .tag = .lbrace, .line = 5, .col = 12 },
+        Expect{ .string = "x", .tag = .ident, .line = 5, .col = 13 },
+        Expect{ .string = "}", .tag = .rbrace, .line = 5, .col = 14 },
+
+        Expect{ .string = ")", .tag = .rparen, .line = 6, .col = 1 },
 
         //        Expect{ .string = "+", .type = .plus },
         //        Expect{ .string = "{", .type = .lbrace },
@@ -307,12 +322,12 @@ test {
         const literal = lexer.source[token.location.offset..(token.location.offset + token.location.len)];
         try testing.expectEqualStrings(expected[i].string, literal);
         try testing.expectEqual(expected[i].tag, token.tag);
-        try testing.expectEqual(expected[i].row, token.location.line);
+        try testing.expectEqual(expected[i].line, token.location.line);
         try testing.expectEqual(expected[i].col, token.location.column);
 
         i += 1;
     }
 
-    //const eof_token = lexer.nextToken();
-    //try testing.expectEqual(eof_token.tag, .eof);
+    const eof_token = lexer.nextToken();
+    try testing.expectEqual(eof_token.tag, .eof);
 }

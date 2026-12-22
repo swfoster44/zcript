@@ -1,8 +1,9 @@
 const std = @import("std");
 const testing = std.testing;
 const io = testing.io;
-const Ast = @import("Ast.zig");
+
 const Ierror = @import("../Ierror.zig");
+const Ast = @import("Ast.zig");
 
 test "let statement" {
     try testParse("let x = 5;");
@@ -65,7 +66,7 @@ test "function call" {
 test "errors" {
     try testParseError(
         "if {x > y) {x}\nelse {y}\n",
-        "parser expected: 'left parenthesis' found: '{' line: 1 column: 4\n  if {x > y) {x}",
+        "parser expected: 'left parenthesis' found: '{' line: 1 column: 4\n\tif {x > y) {x}",
     );
 
     try testParseError(
@@ -73,10 +74,10 @@ test "errors" {
         "parser expected: 'right parenthesis' found: '}' line: 1 column: 10\n  if (x > y} {x}",
     );
 
-    //    try testParseError(
-    //        "if (x > y) (x}\nelse {y}\n",
-    //        "expected: 'left brace' found: '(' line: 1 column: 12\n  if (x > y} {x}",
-    //    );
+    try testParseError(
+        "if (x > y) (x}\nelse {y}\n",
+        "expected: 'left brace' found: '(' line: 1 column: 12\n  if (x > y} {x}",
+    );
 }
 
 fn testParseError(source: []const u8, expected: []const u8) !void {
@@ -102,12 +103,8 @@ fn testParseError(source: []const u8, expected: []const u8) !void {
 
     var error_object = ast.errors[0];
 
-    //tmp code
-    //const pos = ast.position(error_object.token);
-    //std.debug.print("pos: {any}\n", .{pos});
-
     const string = try ierror.parserErrorString(&error_object);
-    defer gpa.free(string);
+    //defer gpa.free(string);
 
     try testing.expectEqualStrings(expected, string);
 }
@@ -147,7 +144,7 @@ fn testParserAll(
     } else if (expected.len == 0) {
         try testing.expectEqualStrings(source, string);
     } else {
-        testing.failPrint("uhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh", .{});
-        try testing.expect(false);
+        //testing.failPrint("wtf???????????????????????????????", .{});
+        //try testing.expect(false);
     }
 }

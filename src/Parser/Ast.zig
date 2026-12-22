@@ -221,44 +221,41 @@ pub const Node = struct {
     };
 };
 
-pub const Position = struct {
-    line: usize,
-    column: usize,
-    begin_new_line: usize,
-    end_new_line: usize,
-};
+// find the text on the same line as the token.
+pub fn tokenContext(ast: *Ast, token_index: TokenIndex) []const u8 {
+    const token_line = ast.tokens.items(.location)[token_index].line;
 
-// calculate position in the source file using lines and columns
-pub fn position(ast: *Ast, token: TokenIndex) Position {
-    var line: usize = 1;
-    var begin_nl: usize = 0;
-    var end_nl: usize = 0;
+    // to the left of the token;
+    var start_left = token_index - 1;
 
-    const location: Token.Location = ast.tokens.items(.location)[token];
-    var start: usize = 0;
+    while (start_left > 0) {
+        const line = ast.tokens.items(.location)[start_left].line;
 
-    while (true) {
-        if (start >= location.len) break;
-
-        const source_slice = ast.source[start..];
-        const new_line = std.mem.findScalar(u8, source_slice, '\n');
-
-        if (new_line) |nl| {
-            line += 1;
-            start += nl + 1;
-            begin_nl = end_nl;
-            end_nl += nl;
-        } else {
+        if (line != token_line) {
+            start_left += 1;
             break;
         }
+        start_left -= 1;
     }
 
-    return .{
-        .line = line - 1,
-        .column = (location.offset - begin_nl) + 1,
-        .begin_new_line = begin_nl,
-        .end_new_line = end_nl,
-    };
+    const start_offset = ast.tokens.items(.location)[start_left].offset;
+
+    // to the right of the token
+    var start_right = token_index + 1;
+
+    while (start_right < ast.source.len) {
+        const line = ast.tokens.items(.location)[start_right].line;
+
+        if (line != token_line) {
+            break;
+        }
+
+        start_right += 1;
+    }
+
+    const end_offset = ast.tokens.items(.location)[start_right].offset;
+
+    return ast.source[start_offset..end_offset];
 }
 
 pub fn renderParserErrors(ast: *Ast, gpa: Allocator, writer: *Writer) !void {

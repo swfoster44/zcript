@@ -50,27 +50,30 @@ pub const Object = struct {
 };
 
 const Info = struct {
-    position: Ast.Position,
+    line: usize,
+    column: usize,
     found: []const u8,
     code: []const u8,
 };
 
 pub fn errorInfo(ie: *Ierror, object: *Object) Info {
-    const position = ie.ast.position(object.token);
+    //const position = ie.ast.position(object.token);
+    const line = ie.ast.tokenContext(object.token);
 
-    var code = ie.ast.source[position.begin_new_line..position.end_new_line];
-    if (std.mem.eql(u8, code, "")) { // when there is no new lines in source
-        code = ie.ast.source;
-    }
+    //    var code = ie.ast.source[position.begin_new_line..position.end_new_line];
+    //    if (std.mem.eql(u8, code, "")) { // when there is no new lines in source
+    //        code = ie.ast.source;
+    //    }
 
     const tag = ie.ast.tokenTag(object.token);
     const token_lexeme = Token.lexeme(tag);
-    const found = if (token_lexeme) |lexeme| lexeme else code;
+    const found = if (token_lexeme) |lexeme| lexeme else line;
 
     return .{
-        .position = position,
+        .line = ie.ast.tokens.items(.location)[object.token].line,
+        .column = ie.ast.tokens.items(.location)[object.token].column,
         .found = found,
-        .code = code,
+        .code = line,
     };
 }
 
@@ -96,7 +99,7 @@ pub fn virtualMachineErrorString(ie: *Ierror, error_obj: *Object) []u8 {
         => {
             return ie.gpa.print(
                 "vm: {s} '{s}' line: {d} column: {d}\n  {s}",
-                .{ msg, info.found, info.position.line, info.position.column, info.code },
+                .{ msg, info.found, info.line, info.column, info.code },
             );
         },
 
@@ -107,7 +110,7 @@ pub fn virtualMachineErrorString(ie: *Ierror, error_obj: *Object) []u8 {
         else => {
             return ie.gpa.print(
                 "vm: {s} found: '{s}' line: {d} column: {d}\n  {s}",
-                .{ msg, info.found, info.position.line, info.position.column, info.code },
+                .{ msg, info.found, info.line, info.column, info.code },
             );
         },
     }
@@ -132,20 +135,20 @@ pub fn compilerErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
         => {
             return ie.gpa.print(
                 "compiler: {s} '{s}' line: {d} column: {d}\n  {s}",
-                .{ start, info.found, info.position.line, info.position.column, info.code },
+                .{ start, info.found, info.line, info.column, info.code },
             );
         },
 
         else => {
             return ie.gpa.print(
                 "compiler: {s} found: '{s}' line: {d} column: {d}\n  {s}",
-                .{ start, info.found, info.position.line, info.position.column, info.code },
+                .{ start, info.found, info.line, info.column, info.code },
             );
         },
     }
 }
 
-pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
+pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]const u8 {
     const info = ie.errorInfo(error_obj);
 
     const expected = switch (error_obj.tag) {
@@ -170,16 +173,16 @@ pub fn parserErrorString(ie: *Ierror, error_obj: *Object) ![]u8 {
         else => return ie.gpa.print("parser: not a parser error: {s}\n", .{@tagName(error_obj.tag)}),
     };
 
-    const fmt =
-        \\parser expected: '{s}' found: '{s}' line: {d} column: {d}
-        \\  {s}
-    ;
+    const fmt = "parser expected: '{s}' found: '{s}' line: {d} column: {d}\n\t{s}";
 
-    return ie.gpa.print(fmt, .{
+    const untrimmed_string = try ie.gpa.print(fmt, .{
         expected,
         info.found,
-        info.position.line,
-        info.position.column,
+        info.line,
+        info.column,
         info.code,
     });
+
+    defer ie.gpa.free(untrimmed_string);
+    return std.mem.trimEnd(u8, untrimmed_string, "\n");
 }

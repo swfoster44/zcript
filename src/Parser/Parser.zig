@@ -107,7 +107,7 @@ fn addExtra(parser: *Parser, extra: anytype) Error!Ast.ExtraIndex {
             Ast.Node.Index,
             Ast.ExtraIndex,
             => @backingInt(@field(extra, name)),
-            else => Error.ParserError, // TODO: change this to a parser error
+            else => Error.ParserError,
         };
         parser.extra_data.appendAssumeCapacity(data);
     }
