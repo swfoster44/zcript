@@ -60,11 +60,6 @@ pub fn errorInfo(ie: *Ierror, object: *Object) Info {
     //const position = ie.ast.position(object.token);
     const line = ie.ast.tokenContext(object.token);
 
-    //    var code = ie.ast.source[position.begin_new_line..position.end_new_line];
-    //    if (std.mem.eql(u8, code, "")) { // when there is no new lines in source
-    //        code = ie.ast.source;
-    //    }
-
     const tag = ie.ast.tokenTag(object.token);
     const token_lexeme = Token.lexeme(tag);
     const found = if (token_lexeme) |lexeme| lexeme else line;

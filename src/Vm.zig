@@ -268,7 +268,7 @@ fn execute(vm: *Vm) !Result {
                         .boolean => vm.stack.appendAssumeCapacity(Value{ .boolean = !value.boolean }),
                         .char => |c| {
                             var v = value;
-                            if (vm.isNill(&v)) {
+                            if (vm.isNill(&v)) { //TODO: I think this should return a bool
                                 vm.stack.appendAssumeCapacity(Value{ .char = c });
                             }
 

@@ -198,7 +198,7 @@ pub fn letStatement(render: *Render, index: Ast.Node.Index) Allocator.Error!void
 
     try render.statements(data.node_node.@"1");
 
-    try render.append(";");
+    try render.append(";\n");
 }
 
 pub fn returnStatement(render: *Render, index: Ast.Node.Index) Allocator.Error!void {
@@ -210,7 +210,7 @@ pub fn returnStatement(render: *Render, index: Ast.Node.Index) Allocator.Error!v
     const data: Ast.Node.Data = render.ast.nodeData(index);
     try render.statements(data.node);
 
-    try render.append(";");
+    try render.append(";\n");
 }
 
 pub fn printStatement(render: *Render, index: Ast.Node.Index) Allocator.Error!void {
@@ -222,5 +222,5 @@ pub fn printStatement(render: *Render, index: Ast.Node.Index) Allocator.Error!vo
     const data: Ast.Node.Data = render.ast.nodeData(index);
     try render.expressions(data.node);
 
-    try render.append(";");
+    try render.append(";\n");
 }
