@@ -271,7 +271,6 @@ fn execute(vm: *Vm) !Result {
                             if (vm.isNill(&v)) { //TODO: I think this should return a bool
                                 vm.stack.appendAssumeCapacity(Value{ .char = c });
                             }
-
                             return try vm.runtimeError(.NotFalsifiable);
                         },
                         else => return try vm.runtimeError(.NotABoolean),
@@ -282,9 +281,9 @@ fn execute(vm: *Vm) !Result {
             },
 
             .PRINT => {
-                if (vm.stack.pop()) |value| {
-                    var v = value;
-                    try vm.printValue(&v);
+                if (vm.stack.pop()) |ident_value| {
+                    var iv = ident_value;
+                    try vm.printValue(&iv);
                 } else {
                     return try vm.runtimeError(Error.StackEmpty);
                 }
