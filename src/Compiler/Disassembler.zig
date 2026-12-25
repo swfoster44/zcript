@@ -101,25 +101,7 @@ fn disassembleChunk(dis: *Disassembler) !void {
                 var val = dis.value();
                 try dis.addInstructionValue(opcode, &val);
             },
-
-            .ASSIGN,
-            .RETURN,
-            .PRINT,
-            .EQUAL,
-            .GREATER,
-            .LESS,
-            .ADD,
-            .SUBTRACT,
-            .MULTIPLY,
-            .DIVIDE,
-            .NEGATE,
-            .NILL,
-            .NOT,
-            .TRUE,
-            .FALSE,
-            => |opcode| {
-                try dis.addInstruction(opcode);
-            },
+            else => |opcode| try dis.addInstruction(opcode),
         }
     }
 
