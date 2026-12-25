@@ -56,55 +56,15 @@ pub fn main(init: std.process.Init) !void {
         .limited(READ_REMAINING),
     );
 
-    var ast = try zcript.Ast.parse(gpa, source);
-    defer ast.deinit(gpa);
-    errdefer ast.deinit(gpa);
-
-    if (ast.errors.len > 0) {
-        try ast.renderParserErrors(gpa, stderr);
-        return;
-    }
-
-    if (cli.debug()) {
-        const string = try ast.render(gpa, false);
-        defer gpa.free(string);
-        errdefer gpa.free(string);
-
-        try stdout.print("{s}\n\n", .{string});
-        try stdout.flush();
-    }
-
-    var compiler = try zcript.Compiler.compile(gpa, &ast);
-    defer compiler.deinit();
-    errdefer compiler.deinit();
-
-    if (compiler.ierror != null) {
-        try compiler.renderCompilerErrors(stderr);
-        return;
-    }
-
-    if (cli.debug()) try compiler.disassemble(arena, stdout);
-
-    var globals = zcript.Vm.Globals.init(gpa);
-    try globals.ensureTotalCapacity(zcript.Vm.MAX_GLOBALS);
-
-    var vm = zcript.Vm{
-        .constants = try compiler.constants.toOwnedSlice(gpa),
-        .code = try compiler.code.toOwnedSlice(gpa),
-        .chunks = try compiler.chunks.toOwnedSlice(gpa),
-        .ip = 0,
-        //Safety: will be set by run.
-        .cur_chunk_slice = undefined,
-        .stack = try zcript.Vm.Stack.initCapacity(gpa, zcript.Vm.STACK_SIZE),
-        .writer = stdout,
-        .gpa = gpa,
-        .trace_execution = cli.trace(),
-        .globals = globals,
-    };
-    defer vm.deinit();
-    errdefer vm.deinit();
-
-    const result = try vm.run();
+    const result = try zcript.Vm.run(
+        gpa,
+        arena,
+        source,
+        stderr,
+        stdout,
+        cli.trace(),
+        cli.debug(),
+    );
 
     if (result != .ok) {
         try stderr.print("vm error: {s}\n", .{@tagName(result)});

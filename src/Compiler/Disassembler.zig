@@ -18,102 +18,97 @@ pub fn init(arena: Allocator, compiler: *Compiler) Disassembler {
     return .{
         .compiler = compiler,
         .offset = 0,
+        //safety: set by call to disassemble()
         .cur_chunk_slice = undefined,
         .arena = arena,
         .chunk_string = .empty,
     };
 }
 
-fn addChunkString(dis: *Disassembler, comptime fmt: []const u8, args: anytype) void {
-    const string = Allocator.print(dis.arena, fmt, args) catch {
-        std.debug.panic("Could not print instruction, out of memory\n", .{});
-    };
-
-    dis.chunk_string.appendSlice(dis.arena, string) catch {
-        std.debug.panic("could not append slice, out of memory\n", .{});
-    };
+fn addChunkString(dis: *Disassembler, comptime fmt: []const u8, args: anytype) !void {
+    const string = try Allocator.print(dis.arena, fmt, args);
+    try dis.chunk_string.appendSlice(dis.arena, string);
 }
 
-fn addValue(dis: *Disassembler, val: *Vm.Value) void {
+fn addValue(dis: *Disassembler, val: *Vm.Value) !void {
     if (builtin.is_test) {
         switch (val.*) {
-            .int => |i| dis.addChunkString("{d}\n", .{i}),
-            .float => |f| dis.addChunkString("{d:.2}\n", .{f}),
-            .string => |s| dis.addChunkString("{s}\n", .{s}),
+            .int => |i| try dis.addChunkString("{d}\n", .{i}),
+            .float => |f| try dis.addChunkString("{d:.2}\n", .{f}),
+            .string => |s| try dis.addChunkString("{s}\n", .{s}),
             .char => |c| {
                 if (c == 0) {
-                    dis.addChunkString("{s}\n", .{"nill"});
+                    try dis.addChunkString("{s}\n", .{"nill"});
                 } else {
-                    dis.addChunkString("{c}\n", .{c});
+                    try dis.addChunkString("{c}\n", .{c});
                 }
             },
-            .boolean => |b| dis.addChunkString("{any}", .{b}),
+            .boolean => |b| try dis.addChunkString("{any}", .{b}),
         }
         return;
     }
 
     switch (val.*) {
-        .int => |i| dis.addChunkString("{d:>5}\n", .{i}),
-        .float => |f| dis.addChunkString("{d:>5.2}\n", .{f}),
-        .string => |s| dis.addChunkString("{s:>5}\n", .{s}),
+        .int => |i| try dis.addChunkString("{d:>5}\n", .{i}),
+        .float => |f| try dis.addChunkString("{d:>5.2}\n", .{f}),
+        .string => |s| try dis.addChunkString("{s:>5}\n", .{s}),
         .char => |c| {
             if (c == 0) {
-                dis.addChunkString("{s:>5}", .{"nill"});
+                try dis.addChunkString("{s:>5}", .{"nill"});
             } else {
-                dis.addChunkString("{c:>5}", .{c});
+                try dis.addChunkString("{c:>5}", .{c});
             }
         },
-        .boolean => |b| dis.addChunkString("{any:>5}", .{b}),
+        .boolean => |b| try dis.addChunkString("{any:>5}", .{b}),
     }
 }
 
-fn addInstruction(dis: *Disassembler, opcode: Vm.OpCode) void {
+fn addInstruction(dis: *Disassembler, opcode: Vm.OpCode) !void {
     if (builtin.is_test) {
-        dis.addChunkString("{s}\n", .{@tagName(opcode)});
+        try dis.addChunkString("{s}\n", .{@tagName(opcode)});
         return;
     }
 
-    dis.addChunkString("{d:0>4} {s:<15}\n", .{ dis.offset, @tagName(opcode) });
+    try dis.addChunkString("{d:0>4} {s:<15}\n", .{ dis.offset, @tagName(opcode) });
 }
 
-fn addInstructionValue(dis: *Disassembler, opcode: Vm.OpCode, val: *Vm.Value) void {
+fn addInstructionValue(dis: *Disassembler, opcode: Vm.OpCode, val: *Vm.Value) !void {
     // want the offset of the instruction not the value;
 
     if (builtin.is_test) {
-        dis.addChunkString("{s}\n", .{@tagName(opcode)});
+        try dis.addChunkString("{s}\n", .{@tagName(opcode)});
     } else {
-        dis.addChunkString("{d:0>4} {s:<15}", .{ dis.offset - 1, @tagName(opcode) });
+        try dis.addChunkString("{d:0>4} {s:<15}", .{ dis.offset - 1, @tagName(opcode) });
     }
 
-    dis.addValue(val);
+    try dis.addValue(val);
 }
 
-pub fn disassemble(dis: *Disassembler, chunk_slice: *Vm.ChunkSlice) []u8 {
+pub fn disassemble(dis: *Disassembler, chunk_slice: *Vm.ChunkSlice) ![]u8 {
     dis.cur_chunk_slice = chunk_slice;
-    dis.disassembleChunk();
+    try dis.disassembleChunk();
+    //safety: unset
     dis.cur_chunk_slice = undefined;
-    return dis.chunk_string.toOwnedSlice(dis.arena) catch {
-        std.debug.panic("could not render chunk string, out of memory\n", .{});
-    };
+    return dis.chunk_string.toOwnedSlice(dis.arena);
 }
 
-fn disassembleChunk(dis: *Disassembler) void {
+fn disassembleChunk(dis: *Disassembler) !void {
     while (dis.offset != dis.cur_chunk_slice.code.len) {
         switch (dis.instruction()) {
-            .RETURN => |name| dis.addInstruction(name),
+            .RETURN => |name| try dis.addInstruction(name),
 
             .ASSIGN => |name| {
-                dis.addInstruction(name);
+                try dis.addInstruction(name);
             },
 
             .IDENT => |name| {
                 var ident = dis.value();
-                dis.addInstructionValue(name, &ident);
+                try dis.addInstructionValue(name, &ident);
             },
 
             .CONSTANT => |name| {
                 var val = dis.value();
-                dis.addInstructionValue(name, &val);
+                try dis.addInstructionValue(name, &val);
             },
 
             .PRINT,
@@ -130,13 +125,13 @@ fn disassembleChunk(dis: *Disassembler) void {
             .TRUE,
             .FALSE,
             => |opcode| {
-                dis.addInstruction(opcode);
+                try dis.addInstruction(opcode);
             },
         }
     }
 
     dis.offset = 0;
-    if (!builtin.is_test) dis.addChunkString("\n", .{});
+    if (!builtin.is_test) try dis.addChunkString("\n", .{});
 }
 
 fn value(dis: *Disassembler) Vm.Value {

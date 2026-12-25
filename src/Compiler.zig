@@ -38,12 +38,6 @@ pub fn compile(gpa: Allocator, ast: *Ast) Error!Compiler {
     return compiler;
 }
 
-pub fn deinit(comp: *Compiler) void {
-    comp.chunks.deinit(comp.gpa);
-    comp.constants.deinit(comp.gpa);
-    comp.code.deinit(comp.gpa);
-}
-
 pub fn chunkSlice(comp: *Compiler, chunk: *Vm.Chunk) Vm.ChunkSlice {
     const code_start = @backingInt(chunk.code_range.start);
     const code_cntr = @backingInt(chunk.code_range.cntr);
@@ -56,7 +50,7 @@ pub fn chunkSlice(comp: *Compiler, chunk: *Vm.Chunk) Vm.ChunkSlice {
     return Vm.ChunkSlice{ .code = code, .constants = constants };
 }
 
-fn newChunk(comp: *Compiler) void {
+pub fn newChunk(comp: *Compiler) void {
     const code_range = Vm.Range{
         .start = @fromBackingInt(comp.code.items.len),
         .cntr = @fromBackingInt(0),
@@ -110,7 +104,7 @@ fn errorObject(comp: *Compiler, node: Ast.Node.Index, err: Ierror.Object.Tag) vo
     comp.ierror = Ierror.Object{ .tag = err, .token = token };
 }
 
-fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
+pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
     if (comp.ierror != null) return;
 
     const tag = comp.ast.nodeTag(node);
@@ -235,7 +229,7 @@ pub fn disassemble(comp: *Compiler, arena: Allocator, writer: *Io.Writer) !void 
     for (comp.chunks.items) |chunk| {
         var ch: Vm.Chunk = chunk;
         var slice = comp.chunkSlice(&ch);
-        const string = dis.disassemble(&slice);
+        const string = try dis.disassemble(&slice);
 
         try writer.print("{s}", .{string});
         try writer.flush();

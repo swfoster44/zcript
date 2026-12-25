@@ -1,7 +1,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const Ierror = @import("Ierror.zig");
+const Compiler = @import("Compiler.zig");
+const Ast = @import("Parser/Ast.zig");
 
 ip: usize,
 stack: Stack,
@@ -146,14 +147,6 @@ fn runtimeError(vm: *Vm, err: Error) !Result {
     return Result.runtime_error;
 }
 
-pub fn deinit(vm: *Vm) void {
-    vm.gpa.free(vm.constants);
-    vm.gpa.free(vm.code);
-    vm.gpa.free(vm.chunks);
-    vm.stack.deinit(vm.gpa);
-    vm.globals.deinit();
-}
-
 fn setChunkSlice(vm: *Vm, chunk: *Chunk) void {
     const code_start = @backingInt(chunk.code_range.start);
     const code_cntr = @backingInt(chunk.code_range.cntr);
@@ -166,7 +159,91 @@ fn setChunkSlice(vm: *Vm, chunk: *Chunk) void {
     vm.cur_chunk_slice = ChunkSlice{ .code = code, .constants = constants };
 }
 
-pub fn run(vm: *Vm) !Result {
+pub fn run(
+    gpa: Allocator,
+    arena: Allocator,
+    source: []const u8,
+    stderr: *Io.Writer,
+    stdout: *Io.Writer,
+    trace: bool,
+    debug: bool,
+) !Result {
+    var ast = try Ast.parse(gpa, source);
+    defer ast.deinit(gpa);
+    errdefer ast.deinit(gpa);
+
+    if (ast.errors.len > 0) {
+        try ast.renderParserErrors(gpa, stderr);
+        return Result.compile_error;
+    }
+
+    if (debug) {
+        const string = try ast.render(gpa, false);
+        defer gpa.free(string);
+        errdefer gpa.free(string);
+
+        try stdout.print("{s}\n\n", .{string});
+        try stdout.flush();
+    }
+
+    var compiler = Compiler{
+        .gpa = gpa,
+        .ast = &ast,
+        .ierror = null,
+        .code = .empty,
+        .constants = .empty,
+        .chunks = .empty,
+        //safety: this will be set by compiler.newChunk()
+        .chunk = undefined,
+    };
+    defer compiler.chunks.deinit(gpa);
+    defer compiler.constants.deinit(gpa);
+    defer compiler.code.deinit(gpa);
+
+    errdefer compiler.chunks.deinit(gpa);
+    errdefer compiler.constants.deinit(gpa);
+    errdefer compiler.code.deinit(gpa);
+
+    compiler.newChunk();
+    try compiler.evalNodes(@fromBackingInt(0));
+
+    if (compiler.ierror) |_| {
+        try compiler.renderCompilerErrors(stderr);
+        return Result.compile_error;
+    }
+
+    if (debug) try compiler.disassemble(arena, stdout);
+
+    var globals = Vm.Globals.init(gpa);
+    defer globals.deinit();
+    errdefer globals.deinit();
+
+    try globals.ensureTotalCapacity(MAX_GLOBALS);
+
+    var vm = Vm{
+        .constants = try compiler.constants.toOwnedSlice(gpa),
+        .code = try compiler.code.toOwnedSlice(gpa),
+        .chunks = try compiler.chunks.toOwnedSlice(gpa),
+        .ip = 0,
+        //Safety: set by call to setChunkSlice().
+        .cur_chunk_slice = undefined,
+        .stack = try Vm.Stack.initCapacity(gpa, Vm.STACK_SIZE),
+        .writer = stdout,
+        .gpa = gpa,
+        .trace_execution = trace,
+        .globals = globals,
+    };
+
+    defer gpa.free(vm.constants);
+    defer gpa.free(vm.code);
+    defer gpa.free(vm.chunks);
+    defer vm.stack.deinit(gpa);
+
+    errdefer gpa.free(vm.constants);
+    errdefer gpa.free(vm.code);
+    errdefer gpa.free(vm.chunks);
+    errdefer vm.stack.deinit(gpa);
+
     for (vm.chunks) |chunk| {
         var ch = chunk;
         vm.ip = 0;
@@ -351,4 +428,8 @@ fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
     }
 
     return Result.ok;
+}
+
+test {
+    _ = @import("Parser/Ast.zig");
 }

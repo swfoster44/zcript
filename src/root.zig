@@ -5,7 +5,6 @@ pub const Compiler = @import("Compiler.zig");
 pub const Cli = @import("Cli.zig");
 pub const Vm = @import("Vm.zig");
 
-test  {
-    _ = @import("Parser/Ast.zig");
-    _ = @import("Compiler.zig");
+test {
+    _ = @import("Vm.zig");
 }

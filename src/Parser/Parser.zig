@@ -515,6 +515,7 @@ fn parseIfExpression(parser: *Parser) Error!?Ast.Node.Index {
         return null;
     }
 
+    //safety: this gets assigned in the below if statement
     var if_extra: Ast.Node.If = undefined;
 
     if (parser.peekTokenTag() == .keyword_else) {
