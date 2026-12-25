@@ -142,8 +142,6 @@ pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
         },
 
         .ident_expr => {
-
-            //TODO: Check against keywords
             const ident = comp.ast.nodeTokenLiteral(node);
             try comp.appendOpCodeValue(.IDENT, .{ .string = ident });
         },
@@ -151,20 +149,12 @@ pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
         .bool_expr => {
             if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_true).?, text)) {
                 try comp.appendOpCode(.TRUE);
-            } else if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_false).?, text)) {
-                try comp.appendOpCode(.FALSE);
             } else {
-                unreachable;
+                try comp.appendOpCode(.FALSE);
             }
         },
 
-        .null_expr => {
-            if (std.mem.eql(u8, Token.lexeme(Token.Tag.keyword_nill).?, text)) {
-                try comp.appendOpCode(.NILL);
-            } else {
-                unreachable;
-            }
-        },
+        .null_expr => try comp.appendOpCode(.NILL),
 
         .prefix_expr => {
             const data = comp.ast.nodeData(node);
@@ -237,12 +227,12 @@ pub fn disassemble(comp: *Compiler, arena: Allocator, writer: *Io.Writer) !void 
 }
 
 // used for testing
-pub fn disassemble2(comp: *Compiler, arena: Allocator) []u8 {
+pub fn disassemble2(comp: *Compiler, arena: Allocator) ![]u8 {
     var dis = Disassembler.init(arena, comp);
 
     var ch: Vm.Chunk = comp.chunks.items[0];
     var slice = comp.chunkSlice(&ch);
-    const string = dis.disassemble(&slice);
+    const string = try dis.disassemble(&slice);
 
     return string;
 }

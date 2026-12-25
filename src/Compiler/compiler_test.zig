@@ -35,9 +35,15 @@ fn testDisassemble(source: []const u8, expected: []const u8) !void {
     }
 
     var compiler = try Compiler.compile(testing.allocator, &ast);
-    defer compiler.deinit();
+    defer compiler.chunks.deinit(testing.allocator);
+    defer compiler.constants.deinit(testing.allocator);
+    defer compiler.code.deinit(testing.allocator);
+
+    errdefer compiler.chunks.deinit(testing.allocator);
+    errdefer compiler.constants.deinit(testing.allocator);
+    errdefer compiler.code.deinit(testing.allocator);
 
     const arena_alloc = arena.allocator();
-    const byte_code = compiler.disassemble2(arena_alloc);
+    const byte_code = try compiler.disassemble2(arena_alloc);
     try testing.expectEqualStrings(expected, std.mem.trimEnd(u8, byte_code, "\n"));
 }

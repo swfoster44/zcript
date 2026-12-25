@@ -432,4 +432,5 @@ fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
 
 test {
     _ = @import("Parser/Ast.zig");
+    _ = @import("Compiler.zig");
 }
