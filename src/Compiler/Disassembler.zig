@@ -95,22 +95,15 @@ pub fn disassemble(dis: *Disassembler, chunk_slice: *Vm.ChunkSlice) ![]u8 {
 fn disassembleChunk(dis: *Disassembler) !void {
     while (dis.offset != dis.cur_chunk_slice.code.len) {
         switch (dis.instruction()) {
-            .RETURN => |name| try dis.addInstruction(name),
-
-            .ASSIGN => |name| {
-                try dis.addInstruction(name);
-            },
-
-            .IDENT => |name| {
-                var ident = dis.value();
-                try dis.addInstructionValue(name, &ident);
-            },
-
-            .CONSTANT => |name| {
+            .IDENT,
+            .CONSTANT,
+            => |opcode| {
                 var val = dis.value();
-                try dis.addInstructionValue(name, &val);
+                try dis.addInstructionValue(opcode, &val);
             },
 
+            .ASSIGN,
+            .RETURN,
             .PRINT,
             .EQUAL,
             .GREATER,
