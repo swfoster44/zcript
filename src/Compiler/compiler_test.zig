@@ -14,10 +14,18 @@ test "let_statement" {
         \\RETURN
     ;
 
-    try testDisassemble("let x = 1;", expected1);
+    try testByteCode("let x = 1;", expected1);
 }
 
-fn testDisassemble(source: []const u8, expected: []const u8) !void {
+fn testByteCode(source: []const u8, expected: []const u8) !void {
+    try testCompiler(source, expected, .ByteCode);
+}
+
+const TestType = enum(u2) {
+    ByteCode,
+};
+
+fn testCompiler(source: []const u8, expected: []const u8, test_type: TestType) !void {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
 
@@ -43,7 +51,14 @@ fn testDisassemble(source: []const u8, expected: []const u8) !void {
     errdefer compiler.constants.deinit(testing.allocator);
     errdefer compiler.code.deinit(testing.allocator);
 
-    const arena_alloc = arena.allocator();
-    const byte_code = try compiler.disassemble2(arena_alloc);
-    try testing.expectEqualStrings(expected, std.mem.trimEnd(u8, byte_code, "\n"));
+    switch (test_type) {
+        .ByteCode => {
+            const arena_alloc = arena.allocator();
+            const byte_code = try compiler.disassemble2(arena_alloc);
+            try testing.expectEqualStrings(
+                expected,
+                std.mem.trimEnd(u8, byte_code, "\n"),
+            );
+        },
+    }
 }
