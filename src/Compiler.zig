@@ -141,10 +141,10 @@ pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             try comp.appendOpCode(.PRINT);
         },
 
-        //        .expr_statement => {
-        //            const node_data = comp.ast.nodeData(node);
-        //
-        //        },
+        .expr_statement => {
+            const node_data = comp.ast.nodeData(node);
+            try comp.evalNodes(node_data.node);
+        },
 
         .ident_expr => {
             const ident = comp.ast.nodeTokenLiteral(node);
@@ -184,19 +184,20 @@ fn evalInfixExpr(comp: *Compiler, node: Ast.Node.Index) !void {
     const left = data.node_node.@"0";
     const right = data.node_node.@"1";
 
-    switch (comp.ast.nodeTokenTag(node)) {
-        .plus => try comp.appendOpCode(.ADD),
-        .minus => try comp.appendOpCode(.SUBTRACT),
-        .asterix => try comp.appendOpCode(.MULTIPLY),
-        .slash => try comp.appendOpCode(.DIVIDE),
-        .equal => try comp.appendOpCode(.EQUAL),
-        .less_than => try comp.appendOpCode(.LESS),
-        .greater_than => try comp.appendOpCode(.GREATER),
+    const opcode = switch (comp.ast.nodeTokenTag(node)) {
+        .plus => Vm.OpCode.ADD,
+        .minus => Vm.OpCode.SUBTRACT,
+        .asterix => Vm.OpCode.MULTIPLY,
+        .slash => Vm.OpCode.DIVIDE,
+        .equal => Vm.OpCode.EQUAL,
+        .less_than => Vm.OpCode.LESS,
+        .greater_than => Vm.OpCode.GREATER,
         else => unreachable,
-    }
+    };
 
     try comp.evalNodes(left);
     try comp.evalNodes(right);
+    try comp.appendOpCode(opcode);
 }
 
 fn evalProgram(comp: *Compiler, node: Ast.Node.Index) Error!void {

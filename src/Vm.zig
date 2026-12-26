@@ -354,6 +354,7 @@ fn execute(vm: *Vm) !Result {
                     switch (value) {
                         .int => vm.stack.appendAssumeCapacity(Value{ .int = -value.int }),
                         .float => vm.stack.appendAssumeCapacity(Value{ .float = -value.float }),
+                        .ident => {},
                         else => return try vm.runtimeError(.NotANumber),
                     }
                 } else {
