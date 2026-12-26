@@ -9,6 +9,7 @@ offset: Offset,
 cur_chunk_slice: *Vm.ChunkSlice,
 arena: Allocator,
 chunk_string: ChunkString,
+const_index: usize,
 
 const ChunkString = std.ArrayList(u8); // going with this so we can use Disassembler for testing.
 const Disassembler = @This();
@@ -22,6 +23,7 @@ pub fn init(arena: Allocator, compiler: *Compiler) Disassembler {
         .cur_chunk_slice = undefined,
         .arena = arena,
         .chunk_string = .empty,
+        .const_index = compiler.constants.items.len,
     };
 }
 
@@ -49,17 +51,17 @@ fn addValue(dis: *Disassembler, val: *Vm.Value) !void {
     }
 
     switch (val.*) {
-        .int => |i| try dis.addChunkString("{d:>5}\n", .{i}),
-        .float => |f| try dis.addChunkString("{d:>5.2}\n", .{f}),
-        .string => |s| try dis.addChunkString("{s:>5}\n", .{s}),
+        .int => |i| try dis.addChunkString("{d:>5}  '{d}'\n", .{ dis.const_index, i }),
+        .float => |f| try dis.addChunkString("{d:>5.2}  '{d}'\n", .{ dis.const_index, f }),
+        .string => |s| try dis.addChunkString("{d:>5}  '{s}'\n", .{ dis.const_index, s }),
         .char => |c| {
             if (c == 0) {
-                try dis.addChunkString("{s:>5}", .{"nill"});
+                try dis.addChunkString("{d:>5}  '{s}'", .{ dis.const_index, "nill" });
             } else {
-                try dis.addChunkString("{c:>5}", .{c});
+                try dis.addChunkString("{d:>5}  '{c}'", .{ dis.const_index, c });
             }
         },
-        .boolean => |b| try dis.addChunkString("{any:>5}", .{b}),
+        .boolean => |b| try dis.addChunkString("{d:>5}  '{any}'", .{ dis.const_index, b }),
     }
 }
 
@@ -113,6 +115,7 @@ fn value(dis: *Disassembler) Vm.Value {
     const index: usize = @intCast(dis.cur_chunk_slice.code[dis.offset]);
     const v = dis.cur_chunk_slice.constants[index];
     dis.offset += 1;
+    dis.const_index = index;
     return v;
 }
 
