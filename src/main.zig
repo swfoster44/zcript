@@ -66,7 +66,7 @@ pub fn main(init: std.process.Init) !void {
         cli.debug(),
     );
 
-    if (result != .ok) {
+    if (result != .Ok) {
         try stderr.print("vm error: {s}\n", .{@tagName(result)});
         try stderr.flush();
     } else {

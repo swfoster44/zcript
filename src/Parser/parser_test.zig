@@ -23,6 +23,7 @@ test "prefix expressions" {
     try testParse("-8");
     try testParse("!true");
     try testParse("!false");
+    //try testParse("+1");
 }
 
 test "infix expressions" {

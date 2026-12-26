@@ -118,9 +118,10 @@ pub const OpCode = enum(BitSize) {
 };
 
 const Result = enum(u2) {
-    ok,
-    compile_error,
-    runtime_error,
+    Ok,
+    ParserError,
+    CompileError,
+    RuntimeError,
 };
 
 const Error = enum {
@@ -144,7 +145,7 @@ fn runtimeError(vm: *Vm, err: Error) !Result {
 
     try vm.writer.print("{s}\n", .{msg});
     try vm.writer.flush();
-    return Result.runtime_error;
+    return Result.RuntimeError;
 }
 
 fn setChunkSlice(vm: *Vm, chunk: *Chunk) void {
@@ -174,7 +175,7 @@ pub fn run(
 
     if (ast.errors.len > 0) {
         try ast.renderParserErrors(gpa, stderr);
-        return Result.compile_error;
+        return Result.ParserError;
     }
 
     if (debug) {
@@ -209,7 +210,7 @@ pub fn run(
 
     if (compiler.ierror) |_| {
         try compiler.renderCompilerErrors(stderr);
-        return Result.compile_error;
+        return Result.CompileError;
     }
 
     if (debug) try compiler.disassemble(arena, stdout);
@@ -250,12 +251,12 @@ pub fn run(
         vm.setChunkSlice(&ch);
         const result = try vm.execute();
 
-        if (result == Result.compile_error or result == Result.runtime_error) {
+        if (result == Result.CompileError or result == Result.RuntimeError) {
             return result;
         }
     }
 
-    return Result.ok;
+    return Result.Ok;
 }
 
 fn printValue(vm: Vm, value: *Value) !void {
@@ -292,7 +293,7 @@ fn execute(vm: *Vm) !Result {
         }
 
         switch (instruction) {
-            .RETURN => return Result.ok,
+            .RETURN => return Result.Ok,
             .CONSTANT => vm.stack.appendAssumeCapacity(vm.readConstant()),
 
             .EQUAL,
@@ -304,7 +305,7 @@ fn execute(vm: *Vm) !Result {
             .DIVIDE,
             => |operator| {
                 const result = try vm.binaryOperation(operator);
-                if (result != .ok) return result;
+                if (result != .Ok) return result;
             },
 
             .FALSE => vm.stack.appendAssumeCapacity(Value{ .boolean = false }),
@@ -427,7 +428,7 @@ fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
         else => return try vm.runtimeError(.NotABinaryOperator),
     }
 
-    return Result.ok;
+    return Result.Ok;
 }
 
 test {

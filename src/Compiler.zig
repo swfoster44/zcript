@@ -162,10 +162,8 @@ pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
 
             if (std.mem.eql(u8, Token.lexeme(Token.Tag.bang).?, text)) {
                 try comp.appendOpCode(.NOT);
-            } else if (std.mem.eql(u8, Token.lexeme(Token.Tag.minus).?, text)) {
-                try comp.appendOpCode(.NEGATE);
             } else {
-                unreachable;
+                try comp.appendOpCode(.NEGATE);
             }
         },
 

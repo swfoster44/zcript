@@ -37,6 +37,7 @@ pub const Object = struct {
         InvalidExpression,
         IdentNotFound,
         IdentExists,
+        InfixExpression,
         UnknownExpressionStatement,
 
         //VM
