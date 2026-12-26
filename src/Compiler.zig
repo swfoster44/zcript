@@ -130,9 +130,9 @@ pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             try comp.evalNodes(expr);
 
             const ident = comp.ast.nodeTokenLiteral(node_data.node_node.@"0");
-            try comp.appendOpCodeValue(.IDENT, .{ .string = ident });
+            try comp.appendOpCodeValue(.IDENT, .{ .ident = ident });
 
-            try comp.appendOpCode(.ASSIGN);
+            try comp.appendOpCode(.MOV);
         },
 
         .print_statement => {
@@ -141,9 +141,15 @@ pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             try comp.appendOpCode(.PRINT);
         },
 
+        //        .expr_statement => {
+        //            const node_data = comp.ast.nodeData(node);
+        //
+        //        },
+
         .ident_expr => {
             const ident = comp.ast.nodeTokenLiteral(node);
-            try comp.appendOpCodeValue(.IDENT, .{ .string = ident });
+            try comp.appendOpCodeValue(.IDENT, .{ .ident = ident });
+            try comp.appendOpCode(.LOAD);
         },
 
         .bool_expr => {

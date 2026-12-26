@@ -35,6 +35,7 @@ pub const Value = union(Tag) {
     string: String,
     char: Char,
     boolean: Boolean,
+    ident: String,
 
     const Tag = enum(u8) {
         float,
@@ -42,6 +43,7 @@ pub const Value = union(Tag) {
         string,
         char,
         boolean,
+        ident,
     };
 };
 
@@ -102,7 +104,8 @@ pub const OpCode = enum(BitSize) {
     RETURN,
     CONSTANT, // param
     IDENT,
-    ASSIGN,
+    MOV,
+    LOAD,
     TRUE,
     FALSE,
     NOT,
@@ -131,6 +134,7 @@ const Error = enum {
     NotFalsifiable,
     StackEmpty,
     NotIdentifier,
+    IdentifierNotSet,
 };
 
 fn runtimeError(vm: *Vm, err: Error) !Result {
@@ -141,6 +145,7 @@ fn runtimeError(vm: *Vm, err: Error) !Result {
         .NotFalsifiable => "Value is not falsifiable",
         .NotIdentifier => "value is not a identifier",
         .StackEmpty => "stack is empty",
+        .IdentifierNotSet => "undeclared identifier",
     };
 
     try vm.writer.print("{s}\n", .{msg});
@@ -266,6 +271,7 @@ fn printValue(vm: Vm, value: *Value) !void {
         .float => try vm.writer.print("{d:.2}", .{value.float}),
         .int => try vm.writer.print("{d}", .{value.int}),
         .string => try vm.writer.print("{s}", .{value.string}),
+        .ident => try vm.writer.print("{s}", .{value.ident}),
     }
 }
 
@@ -311,13 +317,30 @@ fn execute(vm: *Vm) !Result {
             .FALSE => vm.stack.appendAssumeCapacity(Value{ .boolean = false }),
             .TRUE => vm.stack.appendAssumeCapacity(Value{ .boolean = true }),
 
-            .ASSIGN => {
+            .MOV => {
                 if (vm.stack.pop()) |ident| {
                     if (vm.stack.pop()) |value| {
-                        const ident_string = ident.string;
+                        const ident_string = ident.ident;
                         vm.globals.putAssumeCapacity(ident_string, value);
                     } else {
                         return vm.runtimeError(Error.StackEmpty);
+                    }
+                } else {
+                    return vm.runtimeError(Error.StackEmpty);
+                }
+            },
+
+            .LOAD => {
+                if (vm.stack.pop()) |value| {
+                    switch (value) {
+                        .ident => {
+                            if (vm.globals.get(value.ident)) |ident_value| {
+                                vm.stack.appendAssumeCapacity(ident_value);
+                            } else {
+                                return vm.runtimeError(.IdentifierNotSet);
+                            }
+                        },
+                        else => return vm.runtimeError(.NotIdentifier),
                     }
                 } else {
                     return vm.runtimeError(Error.StackEmpty);

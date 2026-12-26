@@ -23,7 +23,7 @@ pub fn init(arena: Allocator, compiler: *Compiler) Disassembler {
         .cur_chunk_slice = undefined,
         .arena = arena,
         .chunk_string = .empty,
-        .const_index = compiler.constants.items.len,
+        .const_index = 0,
     };
 }
 
@@ -38,6 +38,7 @@ fn addValue(dis: *Disassembler, val: *Vm.Value) !void {
             .int => |i| try dis.addChunkString("{d}\n", .{i}),
             .float => |f| try dis.addChunkString("{d:.2}\n", .{f}),
             .string => |s| try dis.addChunkString("{s}\n", .{s}),
+            .ident => |s| try dis.addChunkString("{s}\n", .{s}),
             .char => |c| {
                 if (c == 0) {
                     try dis.addChunkString("{s}\n", .{"nill"});
@@ -54,6 +55,7 @@ fn addValue(dis: *Disassembler, val: *Vm.Value) !void {
         .int => |i| try dis.addChunkString("{d:>5}  '{d}'\n", .{ dis.const_index, i }),
         .float => |f| try dis.addChunkString("{d:>5.2}  '{d}'\n", .{ dis.const_index, f }),
         .string => |s| try dis.addChunkString("{d:>5}  '{s}'\n", .{ dis.const_index, s }),
+        .ident => |s| try dis.addChunkString("{d:>5}  '{s}'\n", .{ dis.const_index, s }),
         .char => |c| {
             if (c == 0) {
                 try dis.addChunkString("{d:>5}  '{s}'", .{ dis.const_index, "nill" });
