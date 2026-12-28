@@ -146,6 +146,18 @@ pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             try comp.evalNodes(node_data.node);
         },
 
+        .assign_statement => {
+            const node_data = comp.ast.nodeData(node);
+
+            const expr = node_data.node_node.@"1";
+            try comp.evalNodes(expr);
+
+            const ident = comp.ast.nodeTokenLiteral(node_data.node_node.@"0");
+            try comp.appendOpCodeValue(.IDENT, .{ .ident = ident });
+
+            try comp.appendOpCode(.MOV);
+        },
+
         .ident_expr => {
             const ident = comp.ast.nodeTokenLiteral(node);
             try comp.appendOpCodeValue(.IDENT, .{ .ident = ident });

@@ -28,6 +28,7 @@ pub fn statements(render: *Render, index: Ast.Node.Index) Allocator.Error!void {
         .let_statement => try render.letStatement(index),
         .return_statement => try render.returnStatement(index),
         .print_statement => try render.printStatement(index),
+        .assign_statement => try render.assignStatement(index),
         .expr_statement => {
             const data = render.ast.nodeData(index);
             try render.expressions(data.node);
@@ -224,6 +225,26 @@ pub fn printStatement(render: *Render, index: Ast.Node.Index) Allocator.Error!vo
 
     const data: Ast.Node.Data = render.ast.nodeData(index);
     try render.expressions(data.node);
+
+    try render.append(";");
+    if (!builtin.is_test) try render.append("\n");
+}
+
+pub fn assignStatement(render: *Render, index: Ast.Node.Index) Allocator.Error!void {
+    const assign = render.ast.nodeTokenLiteral(index);
+
+    const data = render.ast.nodeData(index);
+
+    const ident = render.ast.nodeTokenLiteral(data.node_node.@"0");
+    try render.append(ident);
+
+    try render.appendChar(' ');
+
+    try render.append(assign);
+
+    try render.appendChar(' ');
+
+    try render.expressions(data.node_node.@"1");
 
     try render.append(";");
     if (!builtin.is_test) try render.append("\n");

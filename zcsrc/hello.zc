@@ -1,4 +1,5 @@
 let x = 1;
 let y = 1 + 1;
 let z = x + y;
+z = z + 1;
 print -z;

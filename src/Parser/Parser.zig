@@ -160,6 +160,36 @@ pub fn parseRoot(parser: *Parser) !void {
     parser.addData(.root, data);
 }
 
+pub fn parseAssignStatement(parser: *Parser) Error!?Ast.Node.Index {
+    if (parser.peekTokenTag() != .assign) {
+        return parser.parsePrimaryExpression();
+    }
+
+    const assignment_var = try parser.addNode(.ident_expr);
+    parser.nextToken();
+
+    // =
+    const stmt = try parser.addNode(.assign_statement);
+    parser.nextToken();
+
+    // = expr
+    const expr = try parser.parseExpression(.lowest);
+    if (expr == null) {
+        try parser.currentTokenError(.ExpectedExpression);
+        return null;
+    }
+
+    if (!parser.expectedToken(.semicolon)) {
+        try parser.peekTokenError(.ExpectedSemicolon);
+        return null;
+    }
+
+    const data = Ast.Node.Data{ .node_node = .{ assignment_var, expr.? } };
+    parser.addData(stmt, data);
+
+    return stmt;
+}
+
 pub fn parseLetStatement(parser: *Parser) Error!?Ast.Node.Index {
     if (!parser.assertToken(.keyword_let)) {
         try parser.currentTokenError(.ExpectedLetKeyword);
@@ -267,6 +297,7 @@ pub fn parseStatement(parser: *Parser) Error!?Ast.Node.Index {
         .keyword_let => return try parser.parseLetStatement(),
         .keyword_return => return try parser.parseReturnStatement(),
         .keyword_print => return try parser.parsePrintStatement(),
+        .ident => return try parser.parseAssignStatement(),
         else => return parser.parseExpressionStatement(),
     }
 }

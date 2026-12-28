@@ -135,6 +135,8 @@ const Error = enum {
     StackEmpty,
     NotIdentifier,
     IdentifierNotSet,
+    InvalidOperand,
+    InvalidBoolOpCode,
 };
 
 fn runtimeError(vm: *Vm, err: Error) !Result {
@@ -146,6 +148,8 @@ fn runtimeError(vm: *Vm, err: Error) !Result {
         .NotIdentifier => "value is not a identifier",
         .StackEmpty => "stack is empty",
         .IdentifierNotSet => "undeclared identifier",
+        .InvalidOperand => "invalid binary operation ",
+        .InvalidBoolOpCode => "invalid operation for boolean type",
     };
 
     try vm.writer.print("{s}\n", .{msg});
@@ -317,6 +321,7 @@ fn execute(vm: *Vm) !Result {
             .FALSE => vm.stack.appendAssumeCapacity(Value{ .boolean = false }),
             .TRUE => vm.stack.appendAssumeCapacity(Value{ .boolean = true }),
 
+            // move value from the stack and put it in globals.
             .MOV => {
                 if (vm.stack.pop()) |ident| {
                     if (vm.stack.pop()) |value| {
@@ -330,6 +335,7 @@ fn execute(vm: *Vm) !Result {
                 }
             },
 
+            // load value from globals into the stack.
             .LOAD => {
                 if (vm.stack.pop()) |value| {
                     switch (value) {
@@ -435,21 +441,56 @@ fn toFloat(_: *Vm, value: *Value) Float {
 }
 
 fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
-    var first = if (vm.stack.pop()) |value| value else return try vm.runtimeError(.StackEmpty);
-    var second = if (vm.stack.pop()) |value| value else return try vm.runtimeError(.StackEmpty);
+    var lh_value = if (vm.stack.pop()) |value| value else return try vm.runtimeError(.StackEmpty);
+    var rh_value = if (vm.stack.pop()) |value| value else return try vm.runtimeError(.StackEmpty);
 
-    const first_float = vm.toFloat(&first);
-    const second_float = vm.toFloat(&second);
+    switch (lh_value) {
+        .char,
+        .ident,
+        .string,
+        => return try vm.runtimeError(.InvalidOperand),
 
-    switch (operator) {
-        .ADD => vm.stack.appendAssumeCapacity(Value{ .float = first_float + second_float }),
-        .SUBTRACT => vm.stack.appendAssumeCapacity(Value{ .float = first_float - second_float }),
-        .MULTIPLY => vm.stack.appendAssumeCapacity(Value{ .float = first_float * second_float }),
-        .DIVIDE => vm.stack.appendAssumeCapacity(Value{ .float = first_float / second_float }),
-        .EQUAL => vm.stack.appendAssumeCapacity(Value{ .boolean = first_float == second_float }),
-        .LESS => vm.stack.appendAssumeCapacity(Value{ .boolean = first_float < second_float }),
-        .GREATER => vm.stack.appendAssumeCapacity(Value{ .boolean = first_float > second_float }),
-        else => return try vm.runtimeError(.NotABinaryOperator),
+        .float,
+        .int,
+        => {
+            switch (rh_value) {
+                .float,
+                .int,
+                => {
+                    const lh_float = vm.toFloat(&lh_value);
+                    const rh_float = vm.toFloat(&rh_value);
+
+                    switch (operator) {
+                        .ADD => vm.stack.appendAssumeCapacity(Value{ .float = lh_float + rh_float }),
+                        .SUBTRACT => vm.stack.appendAssumeCapacity(Value{ .float = lh_float - rh_float }),
+                        .MULTIPLY => vm.stack.appendAssumeCapacity(Value{ .float = lh_float * rh_float }),
+                        .DIVIDE => vm.stack.appendAssumeCapacity(Value{ .float = lh_float / rh_float }),
+                        .EQUAL => vm.stack.appendAssumeCapacity(Value{ .boolean = lh_float == rh_float }),
+                        .LESS => vm.stack.appendAssumeCapacity(Value{ .boolean = lh_float < rh_float }),
+                        .GREATER => vm.stack.appendAssumeCapacity(Value{ .boolean = lh_float > rh_float }),
+                        else => return try vm.runtimeError(.NotABinaryOperator),
+                    }
+                },
+
+                else => return vm.runtimeError(.InvalidOperand),
+            }
+        },
+
+        .boolean => {
+            switch (rh_value) {
+                .boolean => {
+                    switch (operator) {
+                        .EQUAL => vm.stack.appendAssumeCapacity(
+                            Value{ .boolean = rh_value.boolean == rh_value.boolean },
+                        ),
+
+                        else => return vm.runtimeError(.InvalidBoolOpCode),
+                    }
+                },
+
+                else => return vm.runtimeError(.InvalidOperand),
+            }
+        },
     }
 
     return Result.Ok;
