@@ -36,7 +36,7 @@ fn addValue(dis: *Disassembler, val: *Vm.Value) !void {
     if (builtin.is_test) {
         switch (val.*) {
             .int => |i| try dis.addChunkString("{d}\n", .{i}),
-            .float => |f| try dis.addChunkString("{d:.2}\n", .{f}),
+            .float => |f| try dis.addChunkString("{d:.5}\n", .{f}),
             .string => |s| try dis.addChunkString("{s}\n", .{s}),
             .ident => |s| try dis.addChunkString("{s}\n", .{s}),
             .char => |c| {
@@ -53,7 +53,7 @@ fn addValue(dis: *Disassembler, val: *Vm.Value) !void {
 
     switch (val.*) {
         .int => |i| try dis.addChunkString("{d:>5}  '{d}'\n", .{ dis.const_index, i }),
-        .float => |f| try dis.addChunkString("{d:>5.2}  '{d}'\n", .{ dis.const_index, f }),
+        .float => |f| try dis.addChunkString("{d:>5.5}  '{d}'\n", .{ dis.const_index, f }),
         .string => |s| try dis.addChunkString("{d:>5}  '{s}'\n", .{ dis.const_index, s }),
         .ident => |s| try dis.addChunkString("{d:>5}  '{s}'\n", .{ dis.const_index, s }),
         .char => |c| {

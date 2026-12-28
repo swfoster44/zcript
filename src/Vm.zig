@@ -272,7 +272,7 @@ fn printValue(vm: Vm, value: *Value) !void {
     switch (value.*) {
         .boolean => try vm.writer.print("{any}", .{value.boolean}),
         .char => try vm.writer.print("{c}", .{value.char}),
-        .float => try vm.writer.print("{d:.2}", .{value.float}),
+        .float => try vm.writer.print("{d:.5}", .{value.float}),
         .int => try vm.writer.print("{d}", .{value.int}),
         .string => try vm.writer.print("{s}", .{value.string}),
         .ident => try vm.writer.print("{s}", .{value.ident}),
@@ -441,10 +441,10 @@ fn toFloat(_: *Vm, value: *Value) Float {
 }
 
 fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
-    var lh_value = if (vm.stack.pop()) |value| value else return try vm.runtimeError(.StackEmpty);
     var rh_value = if (vm.stack.pop()) |value| value else return try vm.runtimeError(.StackEmpty);
+    var lh_value = if (vm.stack.pop()) |value| value else return try vm.runtimeError(.StackEmpty);
 
-    switch (lh_value) {
+    switch (rh_value) {
         .char,
         .ident,
         .string,
@@ -453,12 +453,12 @@ fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
         .float,
         .int,
         => {
-            switch (rh_value) {
+            switch (lh_value) {
                 .float,
                 .int,
                 => {
-                    const lh_float = vm.toFloat(&lh_value);
                     const rh_float = vm.toFloat(&rh_value);
+                    const lh_float = vm.toFloat(&lh_value);
 
                     switch (operator) {
                         .ADD => vm.stack.appendAssumeCapacity(Value{ .float = lh_float + rh_float }),
@@ -477,11 +477,11 @@ fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
         },
 
         .boolean => {
-            switch (rh_value) {
+            switch (lh_value) {
                 .boolean => {
                     switch (operator) {
                         .EQUAL => vm.stack.appendAssumeCapacity(
-                            Value{ .boolean = rh_value.boolean == rh_value.boolean },
+                            Value{ .boolean = lh_value.boolean == lh_value.boolean },
                         ),
 
                         else => return vm.runtimeError(.InvalidBoolOpCode),

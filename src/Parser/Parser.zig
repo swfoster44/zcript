@@ -162,7 +162,7 @@ pub fn parseRoot(parser: *Parser) !void {
 
 pub fn parseAssignStatement(parser: *Parser) Error!?Ast.Node.Index {
     if (parser.peekTokenTag() != .assign) {
-        return parser.parsePrimaryExpression();
+        return parser.parseExpression(.lowest);
     }
 
     const assignment_var = try parser.addNode(.ident_expr);

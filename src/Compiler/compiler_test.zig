@@ -10,7 +10,7 @@ test "let_statement" {
         \\1
         \\IDENT
         \\x
-        \\ASSIGN
+        \\MOV
         \\RETURN
     ;
 
