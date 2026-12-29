@@ -14,6 +14,8 @@ code: Vm.Code,
 constants: Vm.Constants,
 chunks: Vm.Chunks,
 chunk: Vm.Chunk,
+locals: Vm.Locals,
+scope_depth: Vm.BitSize, // current scope depth
 
 const Compiler = @This();
 
@@ -31,6 +33,8 @@ pub fn compile(gpa: Allocator, ast: *Ast) Error!Compiler {
         .chunks = .empty,
         //safety: this will be set by compiler.newChunk()
         .chunk = undefined,
+        .scope_depth = 0,
+        .locals = .empty,
     };
 
     compiler.newChunk();
@@ -102,6 +106,14 @@ fn appendValue(comp: *Compiler, value: Vm.Value) Error!void {
 fn errorObject(comp: *Compiler, node: Ast.Node.Index, err: Ierror.Object.Tag) void {
     const token = comp.ast.nodeTokenIndex(node);
     comp.ierror = Ierror.Object{ .tag = err, .token = token };
+}
+
+inline fn beginScope(comp: *Compiler) void {
+    comp.scope_depth += 1;
+}
+
+inline fn endScope(comp: *Compiler) void {
+    comp.scope_depth -= 1;
 }
 
 pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {

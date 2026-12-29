@@ -50,6 +50,12 @@ pub const Value = union(Tag) {
 pub const Code = std.ArrayList(BitSize);
 pub const Constants = std.ArrayList(Value);
 pub const Chunks = std.ArrayList(Chunk);
+pub const Locals = std.MultiArrayList(Local);
+
+pub const Local = struct {
+    node: Ast.Node.Index,
+    depth: BitSize,
+};
 
 pub const Chunk = struct {
     code_range: Range,
@@ -205,6 +211,8 @@ pub fn run(
         .chunks = .empty,
         //safety: this will be set by compiler.newChunk()
         .chunk = undefined,
+        .scope_depth = 0,
+        .locals = .empty,
     };
     defer compiler.chunks.deinit(gpa);
     defer compiler.constants.deinit(gpa);
@@ -407,17 +415,17 @@ fn isNill(_: Vm, value: *Value) bool {
     };
 }
 
-fn isBool(_: Vm, value: *Value) bool {
-    return switch (value.*) {
-        .boolean => true,
-        else => false,
-    };
-}
+//fn isBool(_: Vm, value: *Value) bool {
+//    return switch (value.*) {
+//        .boolean => true,
+//        else => false,
+//    };
+//}
 
 // for now, only bools and nill can be falsey
-fn isFalsey(vm: Vm, value: *Value) bool {
-    return vm.isNill(value) or vm.isBool(value);
-}
+//fn isFalsey(vm: Vm, value: *Value) bool {
+//    return vm.isNill(value) or vm.isBool(value);
+//}
 
 fn readInstruction(vm: *Vm) OpCode {
     const opcode: OpCode = @fromBackingInt(vm.cur_chunk_slice.code[vm.ip]);

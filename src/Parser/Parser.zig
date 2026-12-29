@@ -128,7 +128,7 @@ pub fn parseRoot(parser: *Parser) !void {
     const scratch_top = parser.scratch.items.len;
     defer parser.scratch.shrinkRetainingCapacity(scratch_top);
 
-    // main_token remains undefined
+    // safety: main_token remains undefined
     // data will be set at the end of this function
     const root = Ast.Node{
         .main_token = undefined,
