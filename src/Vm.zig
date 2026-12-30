@@ -50,12 +50,6 @@ pub const Value = union(Tag) {
 pub const Code = std.ArrayList(BitSize);
 pub const Constants = std.ArrayList(Value);
 pub const Chunks = std.ArrayList(Chunk);
-pub const Locals = std.MultiArrayList(Local);
-
-pub const Local = struct {
-    node: Ast.Node.Index,
-    depth: BitSize,
-};
 
 pub const Chunk = struct {
     code_range: Range,
@@ -124,6 +118,7 @@ pub const OpCode = enum(BitSize) {
     EQUAL,
     GREATER,
     LESS,
+    JIF, // jump if false
 };
 
 const Result = enum(u2) {
@@ -211,8 +206,6 @@ pub fn run(
         .chunks = .empty,
         //safety: this will be set by compiler.newChunk()
         .chunk = undefined,
-        .scope_depth = 0,
-        .locals = .empty,
     };
     defer compiler.chunks.deinit(gpa);
     defer compiler.constants.deinit(gpa);
@@ -402,6 +395,14 @@ fn execute(vm: *Vm) !Result {
                     try vm.printValue(&iv);
                 } else {
                     return try vm.runtimeError(Error.StackEmpty);
+                }
+            },
+
+            .JIF => {
+                if (vm.stack.pop()) |condition| {
+                    if (!condition.boolean) {
+                        vm.ip += 1;
+                    }
                 }
             },
         }

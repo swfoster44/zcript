@@ -14,8 +14,6 @@ code: Vm.Code,
 constants: Vm.Constants,
 chunks: Vm.Chunks,
 chunk: Vm.Chunk,
-locals: Vm.Locals,
-scope_depth: Vm.BitSize, // current scope depth
 
 const Compiler = @This();
 
@@ -33,8 +31,6 @@ pub fn compile(gpa: Allocator, ast: *Ast) Error!Compiler {
         .chunks = .empty,
         //safety: this will be set by compiler.newChunk()
         .chunk = undefined,
-        .scope_depth = 0,
-        .locals = .empty,
     };
 
     compiler.newChunk();
@@ -106,14 +102,6 @@ fn appendValue(comp: *Compiler, value: Vm.Value) Error!void {
 fn errorObject(comp: *Compiler, node: Ast.Node.Index, err: Ierror.Object.Tag) void {
     const token = comp.ast.nodeTokenIndex(node);
     comp.ierror = Ierror.Object{ .tag = err, .token = token };
-}
-
-inline fn beginScope(comp: *Compiler) void {
-    comp.scope_depth += 1;
-}
-
-inline fn endScope(comp: *Compiler) void {
-    comp.scope_depth -= 1;
 }
 
 pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
@@ -198,6 +186,22 @@ pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
         },
 
         .infix_expr => try comp.evalInfixExpr(node),
+
+        .block_statement => {},
+
+        .if_expr => {
+            const data = comp.ast.nodeData(node);
+
+            // if condition statement
+            try comp.evalNodes(data.node_extra.@"0");
+
+            try comp.appendOpCode(.JIF);
+
+            // then and else indexes
+            const extra = comp.ast.extraData(data.node_extra.@"1", Ast.Node.If);
+
+            try comp.evalNodes(extra.then_expr);
+        },
 
         else => comp.errorObject(node, .UnknownExpressionStatement),
     }
