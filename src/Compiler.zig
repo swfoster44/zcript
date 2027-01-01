@@ -172,7 +172,9 @@ pub fn evalNodes(comp: *Compiler, node: Ast.Node.Index) Error!void {
             }
         },
 
-        .null_expr => try comp.appendOpCode(.NILL),
+        .null_expr => {
+            try comp.appendOpCodeValue(.CONSTANT, .{ .nill = 0 });
+        },
 
         .prefix_expr => {
             const data = comp.ast.nodeData(node);

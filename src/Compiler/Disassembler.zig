@@ -39,14 +39,9 @@ fn addValue(dis: *Disassembler, val: *Vm.Value) !void {
             .float => |f| try dis.addChunkString("{d:.5}\n", .{f}),
             .string => |s| try dis.addChunkString("{s}\n", .{s}),
             .ident => |s| try dis.addChunkString("{s}\n", .{s}),
-            .char => |c| {
-                if (c == 0) {
-                    try dis.addChunkString("{s}\n", .{"nill"});
-                } else {
-                    try dis.addChunkString("{c}\n", .{c});
-                }
-            },
+            .char => |c| try dis.addChunkString("{c}\n", .{c}),
             .boolean => |b| try dis.addChunkString("{any}", .{b}),
+            .nill => try dis.addChunkString("{s}\n", .{"nill"}),
         }
         return;
     }
@@ -56,14 +51,9 @@ fn addValue(dis: *Disassembler, val: *Vm.Value) !void {
         .float => |f| try dis.addChunkString("{d:>5.5}  '{d}'\n", .{ dis.const_index, f }),
         .string => |s| try dis.addChunkString("{d:>5}  '{s}'\n", .{ dis.const_index, s }),
         .ident => |s| try dis.addChunkString("{d:>5}  '{s}'\n", .{ dis.const_index, s }),
-        .char => |c| {
-            if (c == 0) {
-                try dis.addChunkString("{d:>5}  '{s}'", .{ dis.const_index, "nill" });
-            } else {
-                try dis.addChunkString("{d:>5}  '{c}'", .{ dis.const_index, c });
-            }
-        },
+        .char => |c| try dis.addChunkString("{d:>5}  '{c}'", .{ dis.const_index, c }),
         .boolean => |b| try dis.addChunkString("{d:>5}  '{any}'", .{ dis.const_index, b }),
+        .nill => try dis.addChunkString("{d:>5}  '{s}'", .{ dis.const_index, "nill" }),
     }
 }
 

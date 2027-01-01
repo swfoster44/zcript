@@ -36,6 +36,7 @@ pub const Value = union(Tag) {
     char: Char,
     boolean: Boolean,
     ident: String,
+    nill: Char,
 
     const Tag = enum(u8) {
         float,
@@ -44,6 +45,7 @@ pub const Value = union(Tag) {
         char,
         boolean,
         ident,
+        nill,
     };
 };
 
@@ -110,7 +112,6 @@ pub const OpCode = enum(BitSize) {
     FALSE,
     NOT,
     NEGATE,
-    NILL,
     ADD, // param1 param2
     SUBTRACT,
     MULTIPLY,
@@ -138,6 +139,7 @@ const Error = enum {
     IdentifierNotSet,
     InvalidOperand,
     InvalidBoolOpCode,
+    InvalidNullOperator,
 };
 
 fn runtimeError(vm: *Vm, err: Error) !Result {
@@ -151,6 +153,7 @@ fn runtimeError(vm: *Vm, err: Error) !Result {
         .IdentifierNotSet => "undeclared identifier",
         .InvalidOperand => "invalid binary operation ",
         .InvalidBoolOpCode => "invalid operation for boolean type",
+        .InvalidNullOperator => "cannot perform operation on nill",
     };
 
     try vm.writer.print("{s}\n", .{msg});
@@ -277,6 +280,7 @@ fn printValue(vm: Vm, value: *Value) !void {
         .int => try vm.writer.print("{d}", .{value.int}),
         .string => try vm.writer.print("{s}", .{value.string}),
         .ident => try vm.writer.print("{s}", .{value.ident}),
+        .nill => try vm.writer.print("{s}", .{"nill"}),
     }
 }
 
@@ -368,8 +372,6 @@ fn execute(vm: *Vm) !Result {
                     return vm.runtimeError(Error.StackEmpty);
                 }
             },
-
-            .NILL => vm.stack.appendAssumeCapacity(Value{ .char = 0 }),
 
             .NOT => {
                 if (vm.stack.pop()) |value| {
@@ -490,7 +492,7 @@ fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
                 .boolean => {
                     switch (operator) {
                         .EQUAL => vm.stack.appendAssumeCapacity(
-                            Value{ .boolean = lh_value.boolean == lh_value.boolean },
+                            Value{ .boolean = lh_value.boolean == rh_value.boolean },
                         ),
 
                         else => return vm.runtimeError(.InvalidBoolOpCode),
@@ -498,6 +500,22 @@ fn binaryOperation(vm: *Vm, operator: OpCode) !Result {
                 },
 
                 else => return vm.runtimeError(.InvalidOperand),
+            }
+        },
+
+        .nill => {
+            switch (lh_value) {
+                .nill => {
+                    switch (operator) {
+                        .EQUAL => vm.stack.appendAssumeCapacity(
+                            .{ .boolean = lh_value.nill == rh_value.nill },
+                        ),
+
+                        else => return vm.runtimeError(.InvalidNullOperator),
+                    }
+                },
+
+                else => return vm.runtimeError(.InvalidNullOperator),
             }
         },
     }

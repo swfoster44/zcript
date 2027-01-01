@@ -11,6 +11,7 @@ test "let statement" {
     try testParse("let x = 5 + a;");
     try testParse("let x = fn(x) {x + 1};");
     try testParse("let x = add(x, y);");
+    try testParse("let x = nill;");
 }
 
 test "return statement" {
